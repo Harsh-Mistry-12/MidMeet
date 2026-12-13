@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MidMeet — Let's Meet Somewhere</title>
+  <meta name="description" content="Find a fair middle-ground meeting spot for friends, dates, and teams tailored to your vibe, budget, and travel time." />
+  <meta name="theme-color" content="#ff4d2e" />
+  <meta property="og:title" content="MidMeet — Let's Meet Somewhere" />
+  <meta property="og:description" content="Drop everyone's locations, pick a vibe and budget, and meet right in the fair middle." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff4d2e'/%3E%3Cpath d='M16 5.5C11.3 5.5 7.5 9.2 7.5 13.8c0 5.5 6.8 11.2 7.7 11.9a1.2 1.2 0 0 0 1.6 0c.9-.7 7.7-6.4 7.7-11.9C24.5 9.2 20.7 5.5 16 5.5Z' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='13.6' r='3.2' fill='%23ff4d2e'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/styles.css?v=20261213d" />
+</head>
+<body>
+  <!-- Creative 3D Page-Load Splash -->
+  <div id="creativeLoader" class="creative-loader" role="status" aria-live="polite" aria-label="Loading MidMeet">
+    <div class="loader-backdrop-grid" aria-hidden="true"></div>
+    <div class="loader-ambient-glow" aria-hidden="true"></div>
+
+    <div class="loader-stage" id="loaderStage" aria-hidden="true">
+      <!-- Full-Page Waving 3D Reddish-Orange Ribbon Strips -->
+      <div class="ribbon-wave-layer wave-primary">
+        <svg class="ribbon-wave-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+          <defs>
+            <linearGradient id="wavePrimaryBody" x1="0%" y1="10%" x2="100%" y2="85%">
+              <stop offset="0%" stop-color="#ff3b1f" />
+              <stop offset="28%" stop-color="#ff6d40" />
+              <stop offset="56%" stop-color="#ff4929" />
+              <stop offset="82%" stop-color="#ff7c4f" />
+              <stop offset="100%" stop-color="#d92b14" />
+            </linearGradient>
+            <linearGradient id="wavePrimaryEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#8c1607" />
+              <stop offset="50%" stop-color="#b52612" />
+              <stop offset="100%" stop-color="#7d1205" />
+            </linearGradient>
+            <linearGradient id="waveGloss" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fff4ee" stop-opacity="0" />
+              <stop offset="50%" stop-color="#ffe2d4" stop-opacity="0.88" />
+              <stop offset="100%" stop-color="#fff4ee" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <!-- Cast shadow -->
+          <path
+            d="M -120,760 C 140,560 220,160 560,155 C 880,150 960,420 1220,270 C 1350,195 1440,120 1560,150"
+            stroke="rgba(180, 38, 18, 0.14)"
+            stroke-width="64"
+            stroke-linecap="round"
+            transform="translate(0, 32)"
+          />
+          <!-- 3D extruded ribbon edge -->
+          <path
+            d="M -120,760 C 140,560 220,160 560,155 C 880,150 960,420 1220,270 C 1350,195 1440,120 1560,150"
+            stroke="url(#wavePrimaryEdge)"
+            stroke-width="56"
+            stroke-linecap="round"
+            transform="translate(0, 12)"
+          />
+          <!-- Main reddish-orange 3D waving ribbon -->
+          <path
+            d="M -120,760 C 140,560 220,160 560,155 C 880,150 960,420 1220,270 C 1350,195 1440,120 1560,150"
+            stroke="url(#wavePrimaryBody)"
+            stroke-width="52"
+            stroke-linecap="round"
+          />
+          <!-- Animated flowing highlight -->
+          <path
+            class="wave-flow-streak"
+            d="M -120,760 C 140,560 220,160 560,155 C 880,150 960,420 1220,270 C 1350,195 1440,120 1560,150"
+            stroke="url(#waveGloss)"
+            stroke-width="14"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
+
+      <div class="ribbon-wave-layer wave-secondary">
+        <svg class="ribbon-wave-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+          <defs>
+            <linearGradient id="waveSecondaryBody" x1="100%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ff6b3d" />
+              <stop offset="45%" stop-color="#ff4424" />
+              <stop offset="100%" stop-color="#cc2710" />
+            </linearGradient>
+          </defs>
+          <!-- Cast shadow -->
+          <path
+            d="M -110,250 C 120,390 190,770 520,765 C 860,760 980,580 1260,695 C 1380,745 1460,780 1560,710"
+            stroke="rgba(180, 38, 18, 0.12)"
+            stroke-width="48"
+            stroke-linecap="round"
+            transform="translate(0, 26)"
+          />
+          <!-- 3D extruded edge -->
+          <path
+            d="M -110,250 C 120,390 190,770 520,765 C 860,760 980,580 1260,695 C 1380,745 1460,780 1560,710"
+            stroke="#941908"
+            stroke-width="42"
+            stroke-linecap="round"
+            transform="translate(0, 10)"
+          />
+          <!-- Secondary waving reddish-orange strip -->
+          <path
+            d="M -110,250 C 120,390 190,770 520,765 C 860,760 980,580 1260,695 C 1380,745 1460,780 1560,710"
+            stroke="url(#waveSecondaryBody)"
+            stroke-width="38"
+            stroke-linecap="round"
+          />
+          <path
+            class="wave-flow-streak wave-flow-alt"
+            d="M -110,250 C 120,390 190,770 520,765 C 860,760 980,580 1260,695 C 1380,745 1460,780 1560,710"
+            stroke="url(#waveGloss)"
+            stroke-width="10"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
+
+      <!-- Wide Full-Viewport 3D Circling Orbital Ribbon -->
+      <div class="ribbon-orbit-3d">
+        <div class="ribbon-ring-back">
+          <svg viewBox="0 0 640 640" fill="none">
+            <defs>
+              <linearGradient id="ribbonBackGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#9e1c0a" />
+                <stop offset="50%" stop-color="#c93018" />
+                <stop offset="100%" stop-color="#8b1708" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M 52,320 A 268,268 0 0 1 588,320"
+              stroke="rgba(140, 22, 7, 0.14)"
+              stroke-width="34"
+              stroke-linecap="round"
+              transform="translate(0, 14)"
+            />
+            <path
+              d="M 52,320 A 268,268 0 0 1 588,320"
+              stroke="url(#ribbonBackGrad)"
+              stroke-width="28"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <div class="ribbon-ring-front">
+          <svg viewBox="0 0 640 640" fill="none">
+            <defs>
+              <linearGradient id="ribbonFrontGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ff3b1f" />
+                <stop offset="45%" stop-color="#ff6b3d" />
+                <stop offset="75%" stop-color="#ff8a5b" />
+                <stop offset="100%" stop-color="#e83517" />
+              </linearGradient>
+              <linearGradient id="ribbonSheenGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+                <stop offset="45%" stop-color="#ffd5c2" stop-opacity="0.72" />
+                <stop offset="65%" stop-color="#ffffff" stop-opacity="0.92" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M 588,327 A 268,268 0 0 1 52,327"
+              stroke="rgba(180, 38, 18, 0.16)"
+              stroke-width="36"
+              stroke-linecap="round"
+              transform="translate(0, 14)"
+            />
+            <path
+              d="M 588,327 A 268,268 0 0 1 52,327"
+              stroke="#a8200d"
+              stroke-width="30"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 588,320 A 268,268 0 0 1 52,320"
+              stroke="url(#ribbonFrontGrad)"
+              stroke-width="28"
+              stroke-linecap="round"
+            />
+            <path
+              class="ribbon-flow-streak"
+              d="M 588,320 A 268,268 0 0 1 52,320"
+              stroke="url(#ribbonSheenGrad)"
+              stroke-width="8"
+              stroke-linecap="round"
+              stroke-dasharray="180 720"
+            />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Full-Page Orbiting & Floating Geometric Shapes: Asterisks, Circles, Square Dots -->
+      <div class="orbit-shapes">
+        <!-- Asterisks scattered across the viewport -->
+        <svg class="geo-shape shape-asterisk-lg" viewBox="0 0 64 64" fill="none">
+          <g stroke="currentColor" stroke-width="6.5" stroke-linecap="round">
+            <line x1="32" y1="7" x2="32" y2="57" />
+            <line x1="7" y1="32" x2="57" y2="32" />
+            <line x1="14.3" y1="14.3" x2="49.7" y2="49.7" />
+            <line x1="49.7" y1="14.3" x2="14.3" y2="49.7" />
+          </g>
+        </svg>
+
+        <svg class="geo-shape shape-asterisk-md" viewBox="0 0 48 48" fill="none">
+          <g stroke="currentColor" stroke-width="5.5" stroke-linecap="round">
+            <line x1="24" y1="6" x2="24" y2="42" />
+            <line x1="8.4" y1="15" x2="39.6" y2="33" />
+            <line x1="39.6" y1="15" x2="8.4" y2="33" />
+          </g>
+        </svg>
+
+        <svg class="geo-shape shape-asterisk-sm" viewBox="0 0 40 40" fill="none">
+          <g stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
+            <line x1="20" y1="5" x2="20" y2="35" />
+            <line x1="5" y1="20" x2="35" y2="20" />
+            <line x1="9.4" y1="9.4" x2="30.6" y2="30.6" />
+            <line x1="30.6" y1="9.4" x2="9.4" y2="30.6" />
+          </g>
+        </svg>
+
+        <svg class="geo-shape shape-asterisk-br" viewBox="0 0 48 48" fill="none">
+          <g stroke="currentColor" stroke-width="5.2" stroke-linecap="round">
+            <line x1="24" y1="6" x2="24" y2="42" />
+            <line x1="8.4" y1="15" x2="39.6" y2="33" />
+            <line x1="39.6" y1="15" x2="8.4" y2="33" />
+          </g>
+        </svg>
+
+        <svg class="geo-shape shape-asterisk-edge" viewBox="0 0 36 36" fill="none">
+          <g stroke="currentColor" stroke-width="4.2" stroke-linecap="round">
+            <line x1="18" y1="4" x2="18" y2="32" />
+            <line x1="4" y1="18" x2="32" y2="18" />
+            <line x1="8" y1="8" x2="28" y2="28" />
+            <line x1="28" y1="8" x2="8" y2="28" />
+          </g>
+        </svg>
+
+        <!-- 3D shaded circles & clean rings across the viewport -->
+        <div class="geo-shape shape-orb orb-coral"></div>
+        <div class="geo-shape shape-orb orb-gold"></div>
+        <div class="geo-shape shape-orb orb-indigo"></div>
+        <div class="geo-shape shape-orb orb-mint"></div>
+        <div class="geo-shape shape-ring ring-orange"></div>
+        <div class="geo-shape shape-ring ring-slate"></div>
+
+        <!-- Square dots & 2x2 square clusters across the viewport -->
+        <div class="geo-shape shape-sq sq-solid-1"></div>
+        <div class="geo-shape shape-sq sq-solid-2"></div>
+        <div class="geo-shape shape-sq sq-solid-3"></div>
+        <div class="geo-shape shape-sq sq-outline-1"></div>
+        <div class="geo-shape shape-sq-cluster cluster-a">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="geo-shape shape-sq-cluster cluster-b">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="geo-shape shape-sq-cluster cluster-c">
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean center focal branding -->
+    <div class="loader-center-wrap">
+      <div class="loader-center-card">
+        <div class="loader-pin-badge">
+          <svg viewBox="0 0 36 36" fill="none">
+            <path d="M18 4C11.9 4 7 8.9 7 15c0 7.7 9.4 15.8 10.2 16.5a1.2 1.2 0 0 0 1.6 0C19.6 30.8 29 22.7 29 15c0-6.1-4.9-11-11-11Z" fill="currentColor" />
+            <circle cx="18" cy="15" r="4.5" fill="#fff8f3" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="loader-copy">
+        <div class="loader-title">MidMeet</div>
+        <p class="loader-subtitle" id="loaderStatusText">Let's Meet Somewhere</p>
+        <div class="loader-progress-track">
+          <div class="loader-progress-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" id="skipLoaderBtn" class="loader-skip-btn">Skip intro</button>
+  </div>
+
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div class="brand">
+        <button type="button" class="brand-logo" id="replayIntroBtn" title="Replay creative intro" aria-label="MidMeet — Replay intro">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 4C10.5 4 6 8.4 6 13.8c0 6.5 8.1 13.1 9.1 13.9a1.4 1.4 0 0 0 1.8 0C17.9 26.9 26 20.3 26 13.8 26 8.4 21.5 4 16 4Z" fill="currentColor"/>
+            <circle cx="16" cy="13.5" r="4" fill="#ff4d2e"/>
+            <circle cx="16" cy="13.5" r="1.8" fill="#ffffff"/>
+          </svg>
+        </button>
+        <div>
+          <h1>MidMeet</h1>
+          <p class="brand-sub">Let's Meet Somewhere</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="shareRoomBtn" class="btn btn-secondary btn-sm">
+          <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M8.5 11.5l3-3m-4.2 5.2l-1.5 1.5a3 3 0 01-4.2-4.2l1.5-1.5m9.6-4.2l1.5-1.5a3 3 0 014.2 4.2l-1.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <span id="shareBtnText">Share Group Link</span>
+        </button>
+        <button type="button" id="themeToggleBtn" class="btn btn-icon" title="Toggle light/dark theme" aria-label="Toggle theme"></button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-scroll">
+          <!-- Room Banner (when in shared room) -->
+          <section id="roomBanner" class="room-banner hidden">
+            <div class="room-banner-row">
+              <input
+                type="text"
+                id="roomTitleInput"
+                class="room-title-input"
+                value="Group Meetup"
+                maxlength="80"
+                aria-label="Meetup title"
+              />
+              <span class="room-badge" id="roomCodeBadge">Room</span>
+            </div>
+            <div class="room-banner-meta">
+              <span id="voterIdentityText">Voting as Guest</span>
+              <div class="room-banner-actions">
+                <button type="button" id="changeVoterBtn" class="link-btn">Set your name</button>
+                <button type="button" id="closeRoomBtn" class="link-btn danger-link hidden">Close room</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Step 1: Participants -->
+          <section class="panel-card panel-step-1">
+            <div class="section-head">
+              <h2><span class="step-num">1</span> Who's Coming?</h2>
+              <span class="count-pill" id="participantCount">0 people</span>
+            </div>
+            <p class="section-lead">Add your group's starting spots — drag any pin on the map anytime.</p>
+
+            <form id="addPersonForm" class="add-person-form" autocomplete="off">
+              <div class="input-row">
+                <input
+                  type="text"
+                  id="personNameInput"
+                  placeholder="Friend's name (e.g. Maya)"
+                  maxlength="40"
+                />
+                <button type="button" id="useMyLocationBtn" class="btn btn-soft btn-sm" title="Use my current location">
+                  <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M10 2.5v2.3M10 15.2v2.3M2.5 10h2.3M15.2 10h2.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                  <span>My GPS</span>
+                </button>
+              </div>
+              <div class="autocomplete-wrap">
+                <input
+                  type="text"
+                  id="locationSearchInput"
+                  placeholder="Search neighborhood, cafe, or landmark..."
+                  aria-label="Search location"
+                />
+                <div id="geocodeDropdown" class="autocomplete-dropdown hidden"></div>
+              </div>
+            </form>
+
+            <div class="map-pick-bar">
+              <button type="button" id="toggleMapPickBtn" class="btn btn-outline btn-xs">
+                <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M10 2.5a5 5 0 00-5 5c0 3.7 5 9.8 5 9.8s5-6.1 5-9.8a5 5 0 00-5-5Z" stroke="currentColor" stroke-width="1.7"/>
+                  <circle cx="10" cy="7.5" r="1.8" fill="currentColor"/>
+                </svg>
+                <span>Drop Pin on Map</span>
+              </button>
+              <span class="hint-text">Drag pins on map anytime</span>
+            </div>
+
+            <ul id="participantsList" class="participants-list"></ul>
+            <p id="emptyParticipantsMsg" class="empty-hint">
+              Add at least 2 people to unlock the fairest middle ground.
+            </p>
+          </section>
+
+          <!-- Step 2: Agenda / Vibe & Fairness -->
+          <section class="panel-card panel-step-2">
+            <div class="section-head">
+              <h2><span class="step-num">2</span> What Sounds Fun?</h2>
+            </div>
+
+            <div id="vibesGrid" class="vibes-grid"></div>
+
+            <div class="custom-search-wrap">
+              <label for="customQueryInput" class="field-label">Craving something specific? (optional)</label>
+              <input
+                type="text"
+                id="customQueryInput"
+                placeholder="e.g. rooftop, boba, board games, quiet garden, vegan..."
+                maxlength="60"
+              />
+            </div>
+
+            <!-- Budget & Open Now -->
+            <div class="prefs-section">
+              <div class="prefs-row-head">
+                <label class="field-label">Budget &amp; Availability</label>
+                <button type="button" id="clearPrefsBtn" class="link-btn prefs-clear hidden">Clear filters</button>
+              </div>
+              <div class="budget-open-row">
+                <div class="budget-pills" id="budgetGroup" role="group" aria-label="Budget preference">
+                  <button type="button" class="chip-btn active" data-budget="">Any</button>
+                  <button type="button" class="chip-btn" data-budget="inexpensive" title="Budget friendly">$</button>
+                  <button type="button" class="chip-btn" data-budget="moderate" title="Moderate pricing">$$</button>
+                  <button type="button" class="chip-btn" data-budget="expensive" title="Upscale dining">$$$</button>
+                  <button type="button" class="chip-btn" data-budget="very_expensive" title="Luxury venues">$$$$</button>
+                </div>
+                <button type="button" id="openNowToggle" class="chip-btn chip-toggle" aria-pressed="false">
+                  <svg class="ui-icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  </svg>
+                  <span>Open Now</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Additional Selections: Place Type, Seating, Ambience & Occasion -->
+            <details class="prefs-accordion" id="prefsAccordion">
+              <summary class="prefs-summary">
+                <span class="prefs-summary-left">
+                  <svg class="ui-icon-sm prefs-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M3.5 6h13M6.5 10h7M8.5 14h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                  <span>Dial In the Vibe</span>
+                </span>
+                <span class="prefs-summary-right">
+                  <span class="prefs-count-badge hidden" id="prefsCountBadge">0</span>
+                  <svg class="prefs-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4.2 6.2L8 10l3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+              </summary>
+
+              <div class="prefs-groups">
+                <div class="pref-group">
+                  <span class="pref-group-label">What kind of place?</span>
+                  <div class="chip-wrap" id="placeTypesGroup"></div>
+                </div>
+
+                <div class="pref-group">
+                  <span class="pref-group-label">Seating &amp; setup</span>
+                  <div class="chip-wrap" id="seatingGroup"></div>
+                </div>
+
+                <div class="pref-group">
+                  <span class="pref-group-label">Ambience</span>
+                  <div class="chip-wrap" id="ambienceGroup"></div>
+                </div>
+
+                <div class="pref-group">
+                  <span class="pref-group-label">Meetup occasion / event</span>
+                  <div class="chip-wrap" id="occasionGroup"></div>
+                </div>
+              </div>
+            </details>
+
+            <div class="fairness-wrap">
+              <label class="field-label">How should we pick the middle?</label>
+              <div class="segmented" id="fairnessModeGroup" role="group" aria-label="Fairness priority">
+                <button type="button" class="seg-btn active" data-mode="balanced" title="Balances total travel and max commute">
+                  <svg class="ui-icon-sm" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M10 3v14M4 7h12M6 7l-2.5 5h5L6 7Zm8 0l-2.5 5h5L14 7Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Balanced</span>
+                </button>
+                <button type="button" class="seg-btn" data-mode="min_total" title="Minimizes combined travel of the whole group">
+                  <svg class="ui-icon-sm" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="5" cy="14" r="2" stroke="currentColor" stroke-width="1.6"/>
+                    <circle cx="15" cy="6" r="2" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M6.8 12.6l6.4-5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.2 2.2"/>
+                  </svg>
+                  <span>Shortest Total</span>
+                </button>
+                <button type="button" class="seg-btn" data-mode="min_max" title="Protects the person living farthest away">
+                  <svg class="ui-icon-sm" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M10 2.8l6 2.5v4.5c0 3.7-2.6 6.6-6 7.4-3.4-.8-6-3.7-6-7.4V5.3l6-2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Protect Farthest</span>
+                </button>
+              </div>
+              <p class="fairness-hint" id="fairnessHint">Balances everyone's travel time while keeping max rides reasonable.</p>
+            </div>
+
+            <button type="button" id="findSpotsBtn" class="btn btn-primary btn-block">
+              <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 2.5l1.9 4.7 4.7 1.9-4.7 1.9-1.9 4.7-1.9-4.7-4.7-1.9 4.7-1.9L10 2.5Z" fill="currentColor"/>
+              </svg>
+              <span>Find Our Meeting Spot</span>
+            </button>
+          </section>
+
+          <!-- Support / Buy Me a Coffee Card -->
+          <section class="panel-card support-card" aria-label="Support the creator">
+            <div class="support-copy">
+              <div class="support-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M5 10h11v4.5a5.5 5.5 0 01-11 0V10Zm11 1.5h1.8a2.2 2.2 0 010 4.4H16M4 19.5h13" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M8.5 5.5c0 1.1 1 1.5 1 2.5M12.5 5c0 1.1 1 1.5 1 2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="support-title">Liked MidMeet &amp; my efforts?</h3>
+                <p class="support-sub">If this helped your group meet fairly, consider buying me a coffee.</p>
+              </div>
+            </div>
+            <a
+              href="https://ko-fi.com/midmeet"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-coffee btn-sm"
+            >
+              <span>Buy me a coffee on Ko-fi</span>
+              <svg class="ui-icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 3.5h6.5V10m0-6.5L5.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+          </section>
+
+          <!-- Step 3: Results -->
+          <section class="panel-card results-panel" id="resultsPanel">
+            <div class="section-head">
+              <h2><span class="step-num">3</span> Top Spots for Everyone</h2>
+              <span class="count-pill hidden" id="placesCountBadge">0 spots</span>
+            </div>
+
+            <div id="centerSummary" class="center-summary hidden"></div>
+            <div id="resultsWarning" class="warning-box hidden"></div>
+            <div id="placesList" class="places-list">
+              <p class="empty-hint">
+                Your top hangout picks and each friend's trip time will appear right here.
+              </p>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <section class="map-stage">
+        <div id="map"></div>
+
+        <!-- Subtle ambient edge veil during active search -->
+        <div id="mapSearchScanner" class="map-search-veil hidden" aria-hidden="true"></div>
+
+        <!-- Friendly onboarding card on empty map -->
+        <div id="mapWelcomeHint" class="map-welcome-card">
+          <div class="welcome-geo-row" aria-hidden="true">
+            <span class="mini-dot"></span>
+            <span class="mini-sq"></span>
+            <span class="mini-asterisk">*</span>
+          </div>
+          <h3>Plan a meetup with zero commute drama</h3>
+          <p>Search locations or drop pins for your friends to watch the fair middle ground appear.</p>
+        </div>
+
+        <!-- Practical frosted glass discovery pill -->
+        <div id="mapDiscoverOverlay" class="map-discover-pill hidden" aria-live="polite">
+          <span class="live-pulse-dot" aria-hidden="true"></span>
+          <span id="mapDiscoverText">Mapping your fair middle ground...</span>
+        </div>
+
+        <div id="mapOverlayBanner" class="map-overlay-banner hidden">
+          <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 2.5a5 5 0 00-5 5c0 3.7 5 9.8 5 9.8s5-6.1 5-9.8a5 5 0 00-5-5Z" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="10" cy="7.5" r="1.8" fill="currentColor"/>
+          </svg>
+          <span id="mapPickBannerText">Click anywhere on the map to add <strong id="mapPickNamePreview">a friend</strong></span>
+          <button type="button" id="cancelMapPickBtn" class="link-btn">Cancel</button>
+        </div>
+
+        <div class="map-legend">
+          <span><i class="dot dot-friend"></i> Friends</span>
+          <span><i class="dot dot-center"></i> Fair Center</span>
+          <span><i class="dot dot-place"></i> Top Spots</span>
+        </div>
+
+        <!-- Floating Top Votes Leaderboard -->
+        <aside id="voteLeaderboard" class="map-leaderboard hidden" aria-label="Top voted spots">
+          <div class="leaderboard-head">
+            <span class="leaderboard-title">Top Votes</span>
+            <span class="leaderboard-total" id="leaderboardTotalBadge">0 votes</span>
+          </div>
+          <ol id="leaderboardList" class="leaderboard-list"></ol>
+        </aside>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom View Switcher (<= 960px) -->
+    <nav id="mobileTabBar" class="mobile-tab-bar" aria-label="Mobile navigation">
+      <button type="button" class="mobile-tab-btn active" data-mobile-view="plan">
+        <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M7 9.5a3 3 0 100-6 3 3 0 000 6Zm6.5 1a2.5 2.5 0 100-5 2.5 2.5 0 000 5ZM2.8 16.2c0-2.1 1.9-3.7 4.2-3.7s4.2 1.6 4.2 3.7M12.5 16.2c0-1.6 1.3-2.9 3-2.9 1.3 0 2.4.8 2.7 1.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span>Plan</span>
+        <span class="mobile-tab-badge hidden" id="mobilePlanBadge">0</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-mobile-view="map">
+        <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5a5 5 0 00-5 5c0 3.7 5 9.8 5 9.8s5-6.1 5-9.8a5 5 0 00-5-5Z" stroke="currentColor" stroke-width="1.7"/>
+          <circle cx="10" cy="7.5" r="1.8" fill="currentColor"/>
+        </svg>
+        <span>Map</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-mobile-view="spots">
+        <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.8l2 4.3 4.7.6-3.4 3.3.8 4.7L10 13.5l-4.1 2.2.8-4.7-3.4-3.3 4.7-.6 2-4.3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+        <span>Spots</span>
+        <span class="mobile-tab-badge hidden" id="mobileSpotsBadge">0</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- First-visit / Join Room / Edit Location Modal -->
+  <div id="onboardingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-pin-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 3a6.5 6.5 0 00-6.5 6.5c0 4.6 6.5 11.5 6.5 11.5s6.5-6.9 6.5-11.5A6.5 6.5 0 0012 3Z" stroke="currentColor" stroke-width="2"/>
+            <circle cx="12" cy="9.5" r="2.3" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h2 id="onboardTitle" class="modal-title">Welcome to MidMeet</h2>
+          <p id="onboardSubtitle" class="modal-subtitle">Enter your name and we'll pin your current location by default.</p>
+        </div>
+      </div>
+
+      <form id="onboardingForm" class="modal-form" autocomplete="off">
+        <div class="modal-field">
+          <label for="onboardNameInput" class="field-label">Your name</label>
+          <input
+            type="text"
+            id="onboardNameInput"
+            placeholder="e.g. Maya"
+            maxlength="40"
+          />
+        </div>
+
+        <div class="modal-field">
+          <div class="modal-label-row">
+            <label for="onboardLocationInput" class="field-label">Your starting location</label>
+            <button type="button" id="onboardRetryGpsBtn" class="link-btn modal-gps-btn">Use current GPS</button>
+          </div>
+
+          <div id="onboardGeoStatus" class="geo-status-box">
+            <span class="geo-status-dot" aria-hidden="true"></span>
+            <span id="onboardGeoStatusText">Detecting your current location...</span>
+          </div>
+
+          <div class="autocomplete-wrap">
+            <input
+              type="text"
+              id="onboardLocationInput"
+              placeholder="Or search a neighborhood, cafe, or address..."
+              aria-label="Search starting location"
+            />
+            <div id="onboardGeocodeDropdown" class="autocomplete-dropdown hidden"></div>
+          </div>
+
+          <button type="button" id="onboardPickOnMapBtn" class="link-btn modal-pick-link">
+            Pick location on map instead
+          </button>
+        </div>
+
+        <p id="onboardErrorMsg" class="modal-error hidden" role="alert"></p>
+
+        <div class="modal-actions">
+          <button type="button" id="onboardSkipBtn" class="btn btn-ghost btn-sm">Skip for now</button>
+          <button type="submit" id="onboardSubmitBtn" class="btn btn-primary modal-submit-btn">Continue</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile / Touch Pin-Drag Confirmation Modal -->
+  <div id="dragConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dragConfirmTitle">
+    <div class="modal-card modal-card-compact">
+      <h3 id="dragConfirmTitle" class="modal-title">Update your location?</h3>
+      <p id="dragConfirmText" class="modal-subtitle">Move pin to this new spot?</p>
+      <div class="modal-actions">
+        <button type="button" id="dragConfirmCancelBtn" class="btn btn-ghost btn-sm">Keep previous</button>
+        <button type="button" id="dragConfirmOkBtn" class="btn btn-primary modal-submit-btn">Update location</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/static/app.js?v=20261213d"></script>
+</body>
+</html>

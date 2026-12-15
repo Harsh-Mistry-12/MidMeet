@@ -1,4 +1,4 @@
-"""FastAPI application for MidMeet — Let's Meet Somewhere."""
+"""FastAPI application for MidMeet — Let's Meet Somewhere. Developed by Harsh Mistry."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import time
 from collections import deque
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -46,6 +47,17 @@ def _env_int(name: str, default: int, minimum: int = 1) -> int:
         return max(minimum, int(raw.strip()))
     except ValueError:
         return default
+
+
+def _sanitize_support_url(raw: str | None) -> str:
+    """Return a validated http(s) support URL, or empty string if unset/invalid."""
+    value = (raw or "").strip()
+    if not value:
+        return ""
+    parsed = urlparse(value)
+    if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+        return value
+    return ""
 
 
 class SlidingWindowRateLimiter:
@@ -194,16 +206,22 @@ def create_app(
     discover_rpm: int | None = None,
     geocode_rpm: int | None = None,
     room_rpm: int | None = None,
+    support_url: str | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     is_prod = os.getenv("ENVIRONMENT", "").strip().lower() == "production"
     expose_docs = _env_bool("EXPOSE_API_DOCS", default=not is_prod)
     trust_proxy = _env_bool("TRUST_PROXY", default=True)
     rl_enabled = _env_bool("RATE_LIMIT_ENABLED", default=True) if rate_limit_enabled is None else rate_limit_enabled
+    resolved_support_url = _sanitize_support_url(
+        os.getenv("SUPPORT_URL", "") if support_url is None else support_url
+    )
 
     application = FastAPI(
         title="MidMeet — Let's Meet Somewhere",
+        description="Find a fair middle-ground meeting spot for groups. Developed by Harsh Mistry (https://mistry-harsh.vercel.app/).",
         version="1.0.0",
+        contact={"name": "Harsh Mistry", "url": "https://mistry-harsh.vercel.app/"},
         docs_url="/docs" if expose_docs else None,
         redoc_url="/redoc" if expose_docs else None,
         openapi_url="/openapi.json" if expose_docs else None,
@@ -295,6 +313,7 @@ def create_app(
         return {
             "map_provider": "google" if browser_key else "osm",
             "google_maps_api_key": browser_key,
+            "support_url": resolved_support_url,
         }
 
     @application.get("/api/vibes")

@@ -2,7 +2,7 @@
 
 An open-source, community-friendly web app that helps groups of 2 to 30+ people (friends, dates, coworkers, or explorers) find the **fairest meeting spot** tailored to what they actually want to do.
 
-> **Community Project:** MidMeet is 100% open source and built for the community. Anyone is welcome to explore, fork, suggest ideas, report bugs, and contribute pull requests!
+> **Developed by [Harsh Mistry](https://mistry-harsh.vercel.app/)** · **Community Project:** MidMeet is 100% open source and built for the community. Anyone is welcome to explore, fork, suggest ideas, report bugs, and contribute pull requests!
 
 ## Features
 - **Fair Middle-Ground Math:** Choose between **Balanced**, **Shortest Total** (geometric median), or **Protect Farthest** (minimax) so nobody gets stuck with an unfair commute.

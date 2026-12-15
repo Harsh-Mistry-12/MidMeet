@@ -590,6 +590,13 @@ html[data-theme="dark"] .loader-center-wrap {
   animation: loaderProgressSweep 1.35s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
+.loader-credit {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 .loader-skip-btn {
   position: fixed;
   bottom: 24px;
@@ -775,6 +782,17 @@ html[data-theme="dark"] .loader-center-wrap {
   margin: 1px 0 0;
   font-size: 0.77rem;
   color: var(--text-muted);
+}
+
+.credit-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.credit-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .topbar-actions {
@@ -1837,7 +1855,7 @@ input[type="text"]:focus {
   color: var(--primary);
 }
 
-/* Support / Ko-fi Card */
+/* Support / Buy Me a Chai Card */
 .support-card {
   display: flex;
   flex-direction: column;
@@ -1883,7 +1901,7 @@ input[type="text"]:focus {
   color: var(--text-muted);
 }
 
-.btn-coffee {
+.btn-chai {
   width: 100%;
   text-decoration: none;
   background: var(--surface);
@@ -1894,11 +1912,21 @@ input[type="text"]:focus {
   box-shadow: var(--shadow-sm);
 }
 
-.btn-coffee:hover {
+.btn-chai:hover {
   background: var(--primary);
   color: #ffffff;
   border-color: var(--primary);
   transform: translateY(-1px);
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 4px 2px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
 }
 
 /* Map Stage */

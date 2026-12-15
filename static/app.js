@@ -148,6 +148,8 @@
     fairnessModeGroup: document.getElementById("fairnessModeGroup"),
     fairnessHint: document.getElementById("fairnessHint"),
     findSpotsBtn: document.getElementById("findSpotsBtn"),
+    supportCard: document.getElementById("supportCard"),
+    supportLink: document.getElementById("supportLink"),
     placesCountBadge: document.getElementById("placesCountBadge"),
     centerSummary: document.getElementById("centerSummary"),
     resultsWarning: document.getElementById("resultsWarning"),
@@ -696,9 +698,22 @@
     });
   }
 
+  function applySupportConfig(supportUrl) {
+    if (!el.supportCard || !el.supportLink) return;
+    const clean = typeof supportUrl === "string" ? supportUrl.trim() : "";
+    if (/^https?:\/\//i.test(clean)) {
+      el.supportLink.href = clean;
+      el.supportCard.classList.remove("hidden");
+    } else {
+      el.supportLink.removeAttribute("href");
+      el.supportCard.classList.add("hidden");
+    }
+  }
+
   async function initMapEngine() {
     try {
       const cfg = await api("/api/config");
+      applySupportConfig(cfg.support_url);
       if (cfg.map_provider === "google" && cfg.google_maps_api_key) {
         window.gm_authFailure = () => {
           if (mapEngine === "google") {

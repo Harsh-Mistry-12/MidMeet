@@ -494,12 +494,15 @@ class RoomStoreAndApiTests(unittest.TestCase):
             for i in range(2, 6)
         ]
         fake_osm = FakeOSMClient(places_by_call=[sparse_first, wider_second])
-        app = create_app(osm_client=fake_osm, store=self.store)
+        app = create_app(osm_client=fake_osm, store=self.store, support_url="")
         client = TestClient(app)
 
         self.assertEqual(client.get("/").status_code, 200)
         self.assertEqual(client.get("/api/health").json(), {"status": "ok", "places_provider": "osm"})
-        self.assertEqual(client.get("/api/config").json(), {"map_provider": "osm", "google_maps_api_key": ""})
+        self.assertEqual(
+            client.get("/api/config").json(),
+            {"map_provider": "osm", "google_maps_api_key": "", "support_url": ""},
+        )
         vibes_payload = client.get("/api/vibes").json()
         self.assertGreaterEqual(len(vibes_payload["vibes"]), 6)
         self.assertIn("budgets", vibes_payload["preferences"])
@@ -689,6 +692,7 @@ class RoomStoreAndApiTests(unittest.TestCase):
             rate_limit_enabled=True,
             discover_rpm=2,
             geocode_rpm=3,
+            support_url="https://buymeachai.in/harshmistry",
         )
         client = TestClient(app)
 
@@ -696,6 +700,7 @@ class RoomStoreAndApiTests(unittest.TestCase):
         cfg_resp = client.get("/api/config")
         self.assertEqual(cfg_resp.status_code, 200)
         self.assertEqual(cfg_resp.json()["google_maps_api_key"], "public-browser-maps-key")
+        self.assertEqual(cfg_resp.json()["support_url"], "https://buymeachai.in/harshmistry")
         self.assertEqual(cfg_resp.headers["x-content-type-options"], "nosniff")
         self.assertEqual(cfg_resp.headers["x-frame-options"], "DENY")
         self.assertEqual(cfg_resp.headers["cache-control"], "no-store")

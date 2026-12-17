@@ -20,7 +20,6 @@ RUN useradd --create-home --shell /bin/bash appuser \
 USER appuser
 
 EXPOSE 8000
-VOLUME ["/app/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/api/health')"

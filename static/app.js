@@ -1985,6 +1985,7 @@
       return;
     }
 
+    isDiscoveringLocally = true;
     el.findSpotsBtn.disabled = true;
     el.findSpotsBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Searching around users...</span>`;
     el.mapDiscoverOverlay?.classList.remove("hidden");
@@ -2005,6 +2006,7 @@
         custom_query: state.customQuery,
         fairness_mode: state.fairnessMode,
         preferences: state.preferences,
+        room_id: state.roomId || null,
       };
       const data = await api("/api/discover", {
         method: "POST",
@@ -2022,6 +2024,7 @@
         await new Promise((resolve) => setTimeout(resolve, minSearchAnimMs - elapsed));
       }
       stopMapSearchAnimation();
+      isDiscoveringLocally = false;
       state.discovery = data;
       state.selectedPlaceId = data.places?.[0]?.id || null;
       renderResults();
@@ -2034,6 +2037,7 @@
       stopMapSearchAnimation();
       showToast(err.message || "Could not find places right now.");
     } finally {
+      isDiscoveringLocally = false;
       stopMapSearchAnimation();
       el.findSpotsBtn.disabled = false;
       el.findSpotsBtn.innerHTML = `${ICONS.spark}<span>Find Our Meeting Spot</span>`;
@@ -2045,6 +2049,7 @@
   let roomEventSource = null;
   let streamRoomId = null;
   let lastRoomSig = "";
+  let isDiscoveringLocally = false;
 
   function computeRoomSignature(room) {
     return JSON.stringify({
@@ -2053,6 +2058,7 @@
       custom_query: room.custom_query,
       fairness_mode: room.fairness_mode,
       preferences: room.preferences || {},
+      discovery: room.discovery || null,
       participants: room.participants || [],
       votes: room.votes || {},
       vote_places: room.vote_places || {},
@@ -2065,12 +2071,23 @@
     const prevParticipantsSig = JSON.stringify(state.participants || []);
     const nextParticipantsSig = JSON.stringify(room.participants || []);
     const participantsChanged = prevParticipantsSig !== nextParticipantsSig;
+    const prevDiscoverySig = JSON.stringify(state.discovery || null);
+    const nextDiscoverySig = JSON.stringify(room.discovery || null);
+    const discoveryChanged = prevDiscoverySig !== nextDiscoverySig;
 
     syncRoomState(room);
-    if (state.discovery) renderResults();
     if (participantsChanged) {
       fitMapToParticipants();
       showToast("Map updated with latest locations");
+    } else if (!isDiscoveringLocally && discoveryChanged && state.discovery) {
+      fitMapToParticipants();
+      renderMapMarkers(true);
+      const n = state.discovery.places?.length || 0;
+      showToast(
+        n > 0
+          ? `Showing ${n} searched ${n === 1 ? "spot" : "spots"} for everyone`
+          : "Search updated — no spots found"
+      );
     }
   }
 
@@ -2199,6 +2216,13 @@
     state.participants = room.participants || [];
     state.votes = room.votes || {};
     state.votePlaces = room.vote_places || {};
+    if (!isDiscoveringLocally) {
+      state.discovery = room.discovery || null;
+      const places = state.discovery?.places || [];
+      if (!places.some((p) => p.id === state.selectedPlaceId)) {
+        state.selectedPlaceId = places[0]?.id || null;
+      }
+    }
 
     const storedPid = localStorage.getItem(`lms_room_pid_${room.id}`);
     if (storedPid && state.participants.some((p) => p.id === storedPid)) {
@@ -2215,7 +2239,11 @@
     renderVibes();
     renderPreferences();
     renderFairnessMode();
-    renderVoteLeaderboard();
+    if (state.discovery) {
+      renderResults();
+    } else {
+      renderVoteLeaderboard();
+    }
     renderMapMarkers();
     startRoomPolling();
   }
@@ -2232,6 +2260,7 @@
           custom_query: state.customQuery,
           fairness_mode: state.fairnessMode,
           preferences: state.preferences,
+          discovery: state.discovery,
           owner_token: myTok,
           participants: state.participants.map((p) => ({
             ...p,
@@ -2880,7 +2909,7 @@
         const alreadyInRoom = Boolean(joinedPid && state.participants.some((p) => p.id === joinedPid));
         if (!alreadyInRoom) {
           scheduleOnboarding({ mode: "join-room" });
-        } else if (state.participants.length > 0) {
+        } else if (state.participants.length > 0 && !state.discovery) {
           await runDiscover();
         }
         return;

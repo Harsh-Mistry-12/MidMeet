@@ -60,6 +60,7 @@ class RoomStore:
                     custom_query TEXT NOT NULL DEFAULT '',
                     fairness_mode TEXT NOT NULL DEFAULT 'balanced',
                     preferences_json TEXT NOT NULL DEFAULT '{}',
+                    discovery_json TEXT NOT NULL DEFAULT '',
                     owner_token TEXT NOT NULL DEFAULT '',
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL
@@ -94,6 +95,8 @@ class RoomStore:
             cols = {row["name"] for row in conn.execute("PRAGMA table_info(rooms)").fetchall()}
             if "preferences_json" not in cols:
                 conn.execute("ALTER TABLE rooms ADD COLUMN preferences_json TEXT NOT NULL DEFAULT '{}'")
+            if "discovery_json" not in cols:
+                conn.execute("ALTER TABLE rooms ADD COLUMN discovery_json TEXT NOT NULL DEFAULT ''")
             if "owner_token" not in cols:
                 conn.execute("ALTER TABLE rooms ADD COLUMN owner_token TEXT NOT NULL DEFAULT ''")
             p_cols = {row["name"] for row in conn.execute("PRAGMA table_info(participants)").fetchall()}
@@ -139,18 +142,20 @@ class RoomStore:
         participants: list[dict[str, Any]] | None = None,
         preferences: dict[str, Any] | None = None,
         owner_token: str | None = None,
+        discovery: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         room_id = secrets.token_urlsafe(9).replace("-", "x").replace("_", "y")[:12]
         now = time.time()
         clean_title = (title or "Group Meetup").strip()[:80]
         clean_prefs = self._normalize_preferences(preferences)
         clean_owner = (owner_token or "").strip()[:64]
+        discovery_json = json.dumps(discovery) if isinstance(discovery, dict) else ""
 
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO rooms (id, title, vibe_id, custom_query, fairness_mode, preferences_json, owner_token, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO rooms (id, title, vibe_id, custom_query, fairness_mode, preferences_json, discovery_json, owner_token, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     room_id,
@@ -159,6 +164,7 @@ class RoomStore:
                     custom_query.strip(),
                     fairness_mode,
                     json.dumps(clean_prefs),
+                    discovery_json,
                     clean_owner,
                     now,
                     now,
@@ -224,6 +230,16 @@ class RoomStore:
         except (KeyError, TypeError, ValueError):
             stored_prefs = {}
 
+        stored_discovery: dict[str, Any] | None = None
+        raw_discovery = row["discovery_json"] or ""
+        if raw_discovery:
+            try:
+                parsed_discovery = json.loads(raw_discovery)
+                if isinstance(parsed_discovery, dict):
+                    stored_discovery = parsed_discovery
+            except (KeyError, TypeError, ValueError):
+                stored_discovery = None
+
         return {
             "id": row["id"],
             "title": row["title"],
@@ -231,6 +247,7 @@ class RoomStore:
             "custom_query": row["custom_query"],
             "fairness_mode": row["fairness_mode"],
             "preferences": self._normalize_preferences(stored_prefs),
+            "discovery": stored_discovery,
             "participants": [dict(p) for p in p_rows],
             "votes": votes,
             "vote_places": vote_places,
@@ -264,6 +281,40 @@ class RoomStore:
                     (custom_query if custom_query is not None else room["custom_query"]).strip(),
                     fairness_mode if fairness_mode is not None else room["fairness_mode"],
                     json.dumps(next_prefs),
+                    time.time(),
+                    room_id,
+                ),
+            )
+        return self.get_room(room_id)
+
+    def set_room_discovery(
+        self,
+        room_id: str,
+        discovery: dict[str, Any],
+        vibe_id: str | None = None,
+        custom_query: str | None = None,
+        fairness_mode: str | None = None,
+        preferences: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        """Persist the latest spot search results (and active search settings) on a room."""
+        room = self.get_room(room_id)
+        if room is None:
+            return None
+
+        next_prefs = self._normalize_preferences(preferences) if preferences is not None else room["preferences"]
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE rooms
+                SET vibe_id = ?, custom_query = ?, fairness_mode = ?, preferences_json = ?, discovery_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    vibe_id if vibe_id is not None else room["vibe_id"],
+                    (custom_query if custom_query is not None else room["custom_query"]).strip(),
+                    fairness_mode if fairness_mode is not None else room["fairness_mode"],
+                    json.dumps(next_prefs),
+                    json.dumps(discovery),
                     time.time(),
                     room_id,
                 ),
@@ -314,6 +365,40 @@ class RoomStore:
 
         return self.get_room(room_id)
 
+    def set_room_discovery(
+        self,
+        room_id: str,
+        discovery: dict[str, Any],
+        vibe_id: str | None = None,
+        custom_query: str | None = None,
+        fairness_mode: str | None = None,
+        preferences: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        """Persist the latest spot search results (and active search settings) on a room."""
+        room = self.get_room(room_id)
+        if room is None:
+            return None
+
+        next_prefs = self._normalize_preferences(preferences) if preferences is not None else room["preferences"]
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE rooms
+                SET vibe_id = ?, custom_query = ?, fairness_mode = ?, preferences_json = ?, discovery_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    vibe_id if vibe_id is not None else room["vibe_id"],
+                    (custom_query if custom_query is not None else room["custom_query"]).strip(),
+                    fairness_mode if fairness_mode is not None else room["fairness_mode"],
+                    json.dumps(next_prefs),
+                    json.dumps(discovery),
+                    time.time(),
+                    room_id,
+                ),
+            )
+        return self.get_room(room_id)
+
     @staticmethod
     def _verify_owner_token(stored_token: str, provided_token: str | None) -> None:
         if stored_token and not secrets.compare_digest(stored_token, (provided_token or "").strip()):
@@ -356,6 +441,40 @@ class RoomStore:
 
         return self.get_room(room_id)
 
+    def set_room_discovery(
+        self,
+        room_id: str,
+        discovery: dict[str, Any],
+        vibe_id: str | None = None,
+        custom_query: str | None = None,
+        fairness_mode: str | None = None,
+        preferences: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        """Persist the latest spot search results (and active search settings) on a room."""
+        room = self.get_room(room_id)
+        if room is None:
+            return None
+
+        next_prefs = self._normalize_preferences(preferences) if preferences is not None else room["preferences"]
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE rooms
+                SET vibe_id = ?, custom_query = ?, fairness_mode = ?, preferences_json = ?, discovery_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    vibe_id if vibe_id is not None else room["vibe_id"],
+                    (custom_query if custom_query is not None else room["custom_query"]).strip(),
+                    fairness_mode if fairness_mode is not None else room["fairness_mode"],
+                    json.dumps(next_prefs),
+                    json.dumps(discovery),
+                    time.time(),
+                    room_id,
+                ),
+            )
+        return self.get_room(room_id)
+
     def remove_participant(
         self,
         room_id: str,
@@ -379,6 +498,40 @@ class RoomStore:
             )
             conn.execute("UPDATE rooms SET updated_at = ? WHERE id = ?", (time.time(), room_id))
 
+        return self.get_room(room_id)
+
+    def set_room_discovery(
+        self,
+        room_id: str,
+        discovery: dict[str, Any],
+        vibe_id: str | None = None,
+        custom_query: str | None = None,
+        fairness_mode: str | None = None,
+        preferences: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        """Persist the latest spot search results (and active search settings) on a room."""
+        room = self.get_room(room_id)
+        if room is None:
+            return None
+
+        next_prefs = self._normalize_preferences(preferences) if preferences is not None else room["preferences"]
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE rooms
+                SET vibe_id = ?, custom_query = ?, fairness_mode = ?, preferences_json = ?, discovery_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    vibe_id if vibe_id is not None else room["vibe_id"],
+                    (custom_query if custom_query is not None else room["custom_query"]).strip(),
+                    fairness_mode if fairness_mode is not None else room["fairness_mode"],
+                    json.dumps(next_prefs),
+                    json.dumps(discovery),
+                    time.time(),
+                    room_id,
+                ),
+            )
         return self.get_room(room_id)
 
     def set_vote_place_names(self, room_id: str, names_by_place: dict[str, str]) -> None:

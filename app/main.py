@@ -173,6 +173,7 @@ class DiscoverRequest(BaseModel):
     fairness_mode: Literal["balanced", "min_total", "min_max"] = "balanced"
     radius_m: int | None = Field(default=None, ge=400, le=15000)
     preferences: MeetupPreferencesIn = Field(default_factory=MeetupPreferencesIn)
+    room_id: str | None = Field(default=None, max_length=32)
 
 
 class RoomCreateRequest(BaseModel):
@@ -183,6 +184,7 @@ class RoomCreateRequest(BaseModel):
     participants: list[ParticipantIn] = Field(default_factory=list, max_length=30)
     preferences: MeetupPreferencesIn = Field(default_factory=MeetupPreferencesIn)
     owner_token: str = Field(default="", max_length=64)
+    discovery: dict[str, Any] | None = None
 
 
 class RoomUpdateRequest(BaseModel):
@@ -418,7 +420,7 @@ def create_app(
         scored_places.sort(key=lambda item: (-item["rank_score"], item["max_km"], item["avg_km"]))
         center_label = await osm.reverse_geocode(center_lat, center_lon)
 
-        return {
+        result = {
             "center": {
                 "lat": round(center_lat, 6),
                 "lon": round(center_lon, 6),
@@ -433,6 +435,18 @@ def create_app(
             "places": scored_places[:25],
             "warning": warning,
         }
+        if payload.room_id:
+            updated_room = room_store.set_room_discovery(
+                payload.room_id,
+                result,
+                vibe_id=payload.vibe_id,
+                custom_query=payload.custom_query,
+                fairness_mode=payload.fairness_mode,
+                preferences=prefs,
+            )
+            if updated_room is not None:
+                broadcaster.publish(payload.room_id, updated_room)
+        return result
 
     @application.post("/api/rooms", dependencies=[limit_room])
     async def create_room(
@@ -447,6 +461,7 @@ def create_app(
             participants=[p.model_dump() for p in payload.participants],
             preferences=payload.preferences.model_dump(),
             owner_token=payload.owner_token or x_participant_token,
+            discovery=payload.discovery,
         )
         return {"room": room}
 

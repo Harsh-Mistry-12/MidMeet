@@ -461,6 +461,14 @@ class RoomStoreAndApiTests(unittest.TestCase):
         assert room is not None
         self.assertEqual(len(room["participants"]), 1)
 
+        sample_discovery = {"center": {"lat": 12.95, "lon": 77.6, "label": "Center"}, "places": [{"id": "node-101", "name": "Third Wave Roasters"}]}
+        self.assertIsNone(room["discovery"])
+        disc_room = self.store.set_room_discovery(rid, sample_discovery, custom_query="coffee", vibe_id="talk")
+        assert disc_room is not None
+        self.assertEqual(disc_room["discovery"], sample_discovery)
+        self.assertEqual(disc_room["custom_query"], "coffee")
+        self.assertIsNone(self.store.set_room_discovery("missing-room", sample_discovery))
+
     def test_api_endpoints_and_radius_widening(self) -> None:
         sparse_first = [
             {
@@ -674,6 +682,70 @@ class RoomStoreAndApiTests(unittest.TestCase):
         with self.store._connect() as conn:
             conn.execute("UPDATE rooms SET updated_at = ? WHERE id = ?", (time.time() - 86500, idle_room["id"]))
         self.assertEqual(client.get(f"/api/rooms/{idle_room['id']}").status_code, 404)
+
+    def test_discover_syncs_and_broadcasts_to_room(self) -> None:
+        fake_osm = FakeOSMClient()
+        app = create_app(osm_client=fake_osm, store=self.store, support_url="")
+        client = TestClient(app)
+
+        created = client.post(
+            "/api/rooms",
+            json={
+                "title": "Dinner Sync",
+                "vibe_id": "food",
+                "participants": [
+                    {"name": "Asha", "lat": 12.98, "lon": 77.64},
+                    {"name": "Vikram", "lat": 12.93, "lon": 77.56},
+                ],
+            },
+        )
+        self.assertEqual(created.status_code, 200)
+        rid = created.json()["room"]["id"]
+        self.assertIsNone(created.json()["room"]["discovery"])
+
+        disc = client.post(
+            "/api/discover",
+            json={
+                "room_id": rid,
+                "participants": [
+                    {"name": "Asha", "lat": 12.98, "lon": 77.64},
+                    {"name": "Vikram", "lat": 12.93, "lon": 77.56},
+                ],
+                "vibe_id": "food",
+                "custom_query": "dosa",
+                "fairness_mode": "balanced",
+            },
+        )
+        self.assertEqual(disc.status_code, 200)
+        disc_body = disc.json()
+        self.assertEqual(len(disc_body["places"]), 2)
+
+        room_state = client.get(f"/api/rooms/{rid}").json()["room"]
+        self.assertEqual(room_state["custom_query"], "dosa")
+        self.assertEqual(room_state["discovery"], disc_body)
+
+        sse_resp = client.get(f"/api/rooms/{rid}/events?once=true")
+        self.assertEqual(sse_resp.status_code, 200)
+        self.assertIn("Third Wave Roasters", sse_resp.text)
+
+        # Creating a room from an existing search preserves discovery for joiners
+        pre_room = client.post(
+            "/api/rooms",
+            json={"title": "Pre-searched", "discovery": disc_body},
+        )
+        self.assertEqual(pre_room.status_code, 200)
+        self.assertEqual(pre_room.json()["room"]["discovery"], disc_body)
+
+        # Missing room_id does not break /api/discover
+        missing_disc = client.post(
+            "/api/discover",
+            json={
+                "room_id": "nonexistent-room",
+                "participants": [{"name": "Asha", "lat": 12.98, "lon": 77.64}],
+                "vibe_id": "talk",
+            },
+        )
+        self.assertEqual(missing_disc.status_code, 200)
 
     def test_production_security_rate_limit_split_keys_and_ttl(self) -> None:
         class ErrorOSMClient(FakeOSMClient):

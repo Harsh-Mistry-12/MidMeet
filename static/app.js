@@ -148,6 +148,7 @@
     fairnessModeGroup: document.getElementById("fairnessModeGroup"),
     fairnessHint: document.getElementById("fairnessHint"),
     findSpotsBtn: document.getElementById("findSpotsBtn"),
+    topbarSupportLink: document.getElementById("topbarSupportLink"),
     supportCard: document.getElementById("supportCard"),
     supportLink: document.getElementById("supportLink"),
     placesCountBadge: document.getElementById("placesCountBadge"),
@@ -699,14 +700,21 @@
   }
 
   function applySupportConfig(supportUrl) {
-    if (!el.supportCard || !el.supportLink) return;
     const clean = typeof supportUrl === "string" ? supportUrl.trim() : "";
-    if (/^https?:\/\//i.test(clean)) {
-      el.supportLink.href = clean;
-      el.supportCard.classList.remove("hidden");
-    } else {
-      el.supportLink.removeAttribute("href");
-      el.supportCard.classList.add("hidden");
+    const isValid = /^https?:\/\//i.test(clean);
+    const targets = [
+      { link: el.supportLink, container: el.supportCard },
+      { link: el.topbarSupportLink, container: el.topbarSupportLink },
+    ];
+    for (const { link, container } of targets) {
+      if (!link || !container) continue;
+      if (isValid) {
+        link.href = clean;
+        container.classList.remove("hidden");
+      } else {
+        link.removeAttribute("href");
+        container.classList.add("hidden");
+      }
     }
   }
 

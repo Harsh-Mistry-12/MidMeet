@@ -1894,14 +1894,55 @@ input[type="text"]:focus {
   color: var(--primary);
 }
 
-/* Support / Buy Me a Chai Card */
+/* Support / Buy Me a Chai Card & Topbar Pill */
+.btn-chai-pill {
+  text-decoration: none;
+  background: linear-gradient(135deg, #fff4ee 0%, #ffe6d9 100%);
+  color: #d93818;
+  border: 1.5px solid rgba(255, 77, 46, 0.36);
+  padding: 6px 11px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(255, 77, 46, 0.14);
+}
+
+.btn-chai-pill:hover {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(255, 77, 46, 0.28);
+}
+
+.btn-chai-pill:focus-visible,
+.btn-chai:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.topbar-chai-short {
+  display: none;
+}
+
+html[data-theme="dark"] .btn-chai-pill {
+  background: rgba(255, 93, 64, 0.16);
+  color: #ff8c75;
+  border-color: rgba(255, 93, 64, 0.42);
+}
+
+html[data-theme="dark"] .btn-chai-pill:hover {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
 .support-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 12px 13px;
+  gap: 10px;
+  padding: 13px 14px;
   background: linear-gradient(135deg, var(--surface) 0%, var(--primary-soft) 100%);
-  border-color: rgba(255, 77, 46, 0.24);
+  border: 1.5px solid rgba(255, 77, 46, 0.34);
+  box-shadow: 0 8px 20px rgba(255, 77, 46, 0.1);
 }
 
 .support-copy {
@@ -1929,13 +1970,13 @@ input[type="text"]:focus {
 
 .support-title {
   margin: 0;
-  font-size: 0.87rem;
+  font-size: 0.88rem;
   font-weight: 700;
 }
 
 .support-sub {
   margin: 2px 0 0;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   line-height: 1.4;
   color: var(--text-muted);
 }
@@ -1943,19 +1984,19 @@ input[type="text"]:focus {
 .btn-chai {
   width: 100%;
   text-decoration: none;
-  background: var(--surface);
-  color: var(--primary);
-  border: 1.5px solid rgba(255, 77, 46, 0.34);
-  padding: 8px 12px;
+  background: linear-gradient(135deg, #ff5d40 0%, #ff4d2e 55%, #e6391b 100%);
+  color: #ffffff;
+  border: 1.5px solid transparent;
+  padding: 9px 12px;
   border-radius: 11px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 6px 16px rgba(255, 77, 46, 0.26);
 }
 
 .btn-chai:hover {
-  background: var(--primary);
+  background: linear-gradient(135deg, #ff6c52 0%, #ff4d2e 55%, #d62e11 100%);
   color: #ffffff;
-  border-color: var(--primary);
   transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(255, 77, 46, 0.34);
 }
 
 .sidebar-footer {
@@ -2694,8 +2735,7 @@ html[data-theme="dark"] .map-leaderboard {
 
   html[data-mobile-view="spots"] .map-stage,
   html[data-mobile-view="spots"] .panel-step-1,
-  html[data-mobile-view="spots"] .panel-step-2,
-  html[data-mobile-view="spots"] .support-card {
+  html[data-mobile-view="spots"] .panel-step-2 {
     display: none;
   }
 
@@ -2853,6 +2893,16 @@ html[data-theme="dark"] .map-leaderboard {
     background: var(--primary);
     color: #fff;
     line-height: 1.35;
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar-chai-text {
+    display: none;
+  }
+
+  .topbar-chai-short {
+    display: inline;
   }
 }
 

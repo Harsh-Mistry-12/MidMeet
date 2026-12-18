@@ -312,6 +312,22 @@
       </div>
 
       <div class="topbar-actions">
+        <a
+          id="topbarSupportLink"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-chai-pill btn-sm hidden"
+          title="Buy me a chai"
+          aria-label="Buy me a chai"
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 10h11v4.5a5.5 5.5 0 01-11 0V10Zm11 1.5h1.8a2.2 2.2 0 010 4.4H16M4 19.5h13" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M8.5 5.5c0 1.1 1 1.5 1 2.5M12.5 5c0 1.1 1 1.5 1 2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span class="topbar-chai-text">Buy me a chai</span>
+          <span class="topbar-chai-short" aria-hidden="true">Chai</span>
+        </a>
         <button type="button" id="shareRoomBtn" class="btn btn-secondary btn-sm">
           <svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M8.5 11.5l3-3m-4.2 5.2l-1.5 1.5a3 3 0 01-4.2-4.2l1.5-1.5m9.6-4.2l1.5-1.5a3 3 0 014.2 4.2l-1.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -516,34 +532,6 @@
             </button>
           </section>
 
-          <!-- Support / Buy Me a Chai Card -->
-          <section class="panel-card support-card hidden" id="supportCard" aria-label="Support this project">
-            <div class="support-copy">
-              <div class="support-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M5 10h11v4.5a5.5 5.5 0 01-11 0V10Zm11 1.5h1.8a2.2 2.2 0 010 4.4H16M4 19.5h13" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M8.5 5.5c0 1.1 1 1.5 1 2.5M12.5 5c0 1.1 1 1.5 1 2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-                </svg>
-              </div>
-              <div>
-                <h3 class="support-title">Enjoying MidMeet?</h3>
-                <p class="support-sub">If this helped your group meet fairly, consider buying a chai.</p>
-              </div>
-            </div>
-            <a
-              id="supportLink"
-              href="#"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-chai btn-sm"
-            >
-              <span>Buy me a chai</span>
-              <svg class="ui-icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M6 3.5h6.5V10m0-6.5L5.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </a>
-          </section>
-
           <!-- Step 3: Results -->
           <section class="panel-card results-panel" id="resultsPanel">
             <div class="section-head">
@@ -559,6 +547,34 @@
               </p>
             </div>
           </section>
+
+          <!-- Support / Buy Me a Chai Card -->
+          <aside class="panel-card support-card hidden" id="supportCard" aria-label="Support this project">
+            <div class="support-copy">
+              <div class="support-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M5 10h11v4.5a5.5 5.5 0 01-11 0V10Zm11 1.5h1.8a2.2 2.2 0 010 4.4H16M4 19.5h13" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M8.5 5.5c0 1.1 1 1.5 1 2.5M12.5 5c0 1.1 1 1.5 1 2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="support-title">Saved your group the debate?</h3>
+                <p class="support-sub">MidMeet is free — fuel it by buying a chai.</p>
+              </div>
+            </div>
+            <a
+              id="supportLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-chai btn-sm"
+            >
+              <span>Buy me a chai</span>
+              <svg class="ui-icon-sm" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 3.5h6.5V10m0-6.5L5.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+          </aside>
 
           <footer class="sidebar-footer" aria-label="Project credit">
             <span>By</span>

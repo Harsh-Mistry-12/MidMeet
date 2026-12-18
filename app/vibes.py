@@ -69,17 +69,32 @@ VIBE_PRESETS: tuple[VibePreset, ...] = (
         id="play",
         label="Play & Fun",
         emoji="🎳",
-        tagline="Bowling, arcades, cinemas, games & parks",
+        tagline="Bowling, go-karting, box cricket, indoor games, arcades & cinemas",
         selectors=(
             ("leisure", "bowling_alley"),
             ("leisure", "amusement_arcade"),
             ("leisure", "escape_game"),
             ("amenity", "cinema"),
             ("leisure", "sports_centre"),
-            ("leisure", "park"),
+            ("leisure", "trampoline_park"),
+            ("leisure", "miniature_golf"),
+            ("sport", "karting"),
+            ("sport", "cricket"),
+            ("sport", "bowling"),
+            ("sport", "table_tennis"),
+            ("sport", "badminton"),
+            ("sport", "billiards"),
+            ("sport", "snooker"),
         ),
-        search_terms=("cinema", "bowling", "arcade", "mall", "park"),
-        google_types=("movie_theater", "bowling_alley", "amusement_center", "park"),
+        search_terms=("bowling", "go karting", "box cricket", "indoor games", "arcade", "cinema"),
+        google_types=(
+            "bowling_alley",
+            "amusement_center",
+            "video_arcade",
+            "movie_theater",
+            "sports_complex",
+            "athletic_field",
+        ),
     ),
     VibePreset(
         id="pro",
@@ -130,7 +145,7 @@ PLACE_TYPE_OPTIONS: tuple[dict[str, Any], ...] = (
     {"id": "bar", "label": "Bar & Lounge", "query": "bar lounge", "google_types": ("bar",)},
     {"id": "dessert", "label": "Dessert & Ice Cream", "query": "ice cream dessert", "google_types": ("ice_cream_shop", "bakery")},
     {"id": "park", "label": "Park & Garden", "query": "park garden", "google_types": ("park",)},
-    {"id": "games", "label": "Games & Bowling", "query": "bowling arcade games", "google_types": ("bowling_alley", "amusement_center", "movie_theater")},
+    {"id": "games", "label": "Games & Bowling", "query": "bowling go karting box cricket indoor games arcade", "google_types": ("bowling_alley", "amusement_center", "video_arcade", "movie_theater")},
     {"id": "coworking", "label": "Work & Study", "query": "coworking cafe library", "google_types": ("cafe", "library")},
 )
 
@@ -238,7 +253,8 @@ def build_google_text_query(
 
     if not parts:
         preset = VIBE_MAP.get(vibe_id, VIBE_MAP["talk"])
-        parts.append(" ".join(preset.search_terms[:2]))
+        terms = preset.search_terms if vibe_id == "play" else preset.search_terms[:2]
+        parts.append(" ".join(terms))
 
     for seat in seating or []:
         entry = _SEATING_MAP.get(seat)

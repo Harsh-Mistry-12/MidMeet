@@ -22,13 +22,14 @@ from app.geo import (
 from app.main import RoomBroadcaster, create_app
 from app.osm import (
     OSMClient,
+    filter_places_for_vibe,
     parse_google_places,
     parse_nominatim_pois,
     parse_overpass_elements,
     parse_photon_pois,
 )
 from app.store import RoomStore
-from app.vibes import build_overpass_query, sanitize_keyword
+from app.vibes import build_overpass_query, get_search_terms, sanitize_keyword
 
 
 class FakeOSMClient:
@@ -417,6 +418,121 @@ class VibeAndOsmTests(unittest.TestCase):
         g_name, o_name = asyncio.run(run())
         self.assertEqual(g_name, "Sarthi Parlour")
         self.assertEqual(o_name, "Third Wave Roasters")
+
+    def test_play_vibe_surfaces_games_and_cinemas_excludes_party_plots(self) -> None:
+        ql = build_overpass_query(23.0225, 72.5714, 3000, vibe_id="play")
+        self.assertIn('["leisure"="bowling_alley"]', ql)
+        self.assertIn('["amenity"="cinema"]', ql)
+        self.assertIn('["sport"="karting"]', ql)
+        self.assertIn('["sport"="cricket"]', ql)
+        self.assertNotIn('["leisure"="park"]', ql)
+
+        terms = get_search_terms("play")
+        for expected in ("bowling", "go karting", "box cricket", "indoor games", "cinema"):
+            self.assertIn(expected, terms)
+
+        osm_candidates = [
+            {"id": "n-1", "name": "Shagun Party Plot", "category": "Park", "lat": 23.02, "lon": 72.57},
+            {"id": "n-2", "name": "Royal Party Lawn", "category": "Events Venue", "lat": 23.021, "lon": 72.571},
+            {"id": "n-3", "name": "Celebration Banquet Hall", "category": "Banquet Hall", "lat": 23.022, "lon": 72.572},
+            {"id": "n-4", "name": "Parimal Garden", "category": "Park", "lat": 23.023, "lon": 72.573},
+            {"id": "n-5", "name": "Strike Zone Bowling", "category": "Bowling Alley", "lat": 23.024, "lon": 72.574},
+            {"id": "n-6", "name": "Apex Go Karting Track", "category": "Karting", "lat": 23.025, "lon": 72.575},
+            {"id": "n-7", "name": "Turf Box Cricket Arena", "category": "Sports Centre", "lat": 23.026, "lon": 72.576},
+            {"id": "n-8", "name": "FunCity Indoor Games", "category": "Amusement Arcade", "lat": 23.027, "lon": 72.577},
+            {"id": "n-9", "name": "PVR Acropolis Cinema", "category": "Cinema", "lat": 23.028, "lon": 72.578},
+            {"id": "n-10", "name": "Bounce Trampoline Park", "category": "Trampoline Park", "lat": 23.029, "lon": 72.579},
+        ]
+        filtered = filter_places_for_vibe(osm_candidates, vibe_id="play")
+        names = [p["name"] for p in filtered]
+        self.assertEqual(
+            names,
+            [
+                "Strike Zone Bowling",
+                "Apex Go Karting Track",
+                "Turf Box Cricket Arena",
+                "FunCity Indoor Games",
+                "PVR Acropolis Cinema",
+                "Bounce Trampoline Park",
+            ],
+        )
+
+        # Party plots remain excluded even when Google Places returns wedding/event venues or parks
+        captured_nearby: list[dict] = []
+        captured_text: list[dict] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            import json as _json
+
+            url = str(request.url)
+            if "places:searchNearby" in url:
+                captured_nearby.append(_json.loads(request.content.decode("utf-8")))
+                return httpx.Response(
+                    200,
+                    json={
+                        "places": [
+                            {
+                                "id": "gp-party",
+                                "displayName": {"text": "Greenwood Party Plot"},
+                                "primaryTypeDisplayName": {"text": "Event Venue"},
+                                "types": ["event_venue", "wedding_venue"],
+                                "location": {"latitude": 23.023, "longitude": 72.572},
+                            },
+                            {
+                                "id": "gp-park",
+                                "displayName": {"text": "City Central Park"},
+                                "primaryTypeDisplayName": {"text": "Park"},
+                                "types": ["park"],
+                                "location": {"latitude": 23.024, "longitude": 72.573},
+                            },
+                            {
+                                "id": "gp-cine",
+                                "displayName": {"text": "Cinepolis Alpha One"},
+                                "primaryTypeDisplayName": {"text": "Movie Theater"},
+                                "types": ["movie_theater"],
+                                "location": {"latitude": 23.025, "longitude": 72.574},
+                            },
+                        ]
+                    },
+                )
+            if "places:searchText" in url:
+                captured_text.append(_json.loads(request.content.decode("utf-8")))
+                return httpx.Response(
+                    200,
+                    json={
+                        "places": [
+                            {
+                                "id": "gp-kart",
+                                "displayName": {"text": "Erda's Speedway Go Karting"},
+                                "primaryTypeDisplayName": {"text": "Amusement Center"},
+                                "types": ["amusement_center"],
+                                "location": {"latitude": 23.026, "longitude": 72.575},
+                            },
+                            {
+                                "id": "gp-box",
+                                "displayName": {"text": "Sixer Box Cricket"},
+                                "primaryTypeDisplayName": {"text": "Sports Complex"},
+                                "types": ["sports_complex"],
+                                "location": {"latitude": 23.027, "longitude": 72.576},
+                            },
+                        ]
+                    },
+                )
+            return httpx.Response(404)
+
+        async def run() -> list[dict]:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http_client:
+                client = OSMClient(http_client=http_client, google_api_key="test-key")
+                return await client.fetch_places(23.0225, 72.5714, 3000, vibe_id="play")
+
+        google_results = asyncio.run(run())
+        self.assertEqual(
+            [p["name"] for p in google_results],
+            ["Cinepolis Alpha One", "Erda's Speedway Go Karting", "Sixer Box Cricket"],
+        )
+        self.assertIn("wedding_venue", captured_nearby[0]["excludedTypes"])
+        self.assertIn("go karting", captured_text[0]["textQuery"])
+        self.assertIn("box cricket", captured_text[0]["textQuery"])
 
 
 class RoomStoreAndApiTests(unittest.TestCase):

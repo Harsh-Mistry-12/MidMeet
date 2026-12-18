@@ -6,6 +6,7 @@ import asyncio
 import logging
 import math
 import os
+import re
 import time
 from typing import Any
 
@@ -51,6 +52,102 @@ IGNORED_POI_TYPES = frozenset(
         "administrative",
     }
 )
+
+PLAY_EXCLUDED_GOOGLE_TYPES = (
+    "wedding_venue",
+    "banquet_hall",
+    "event_venue",
+    "convention_center",
+)
+_PLAY_EXCLUDED_TYPES_SET = frozenset(
+    PLAY_EXCLUDED_GOOGLE_TYPES + ("community_center", "funeral_home", "cemetery")
+)
+_PLAY_ALLOWED_GOOGLE_TYPES = frozenset(
+    {
+        "bowling_alley",
+        "amusement_center",
+        "video_arcade",
+        "movie_theater",
+        "sports_complex",
+        "athletic_field",
+    }
+)
+_PLAY_EXCLUDED_CATEGORIES = frozenset(
+    {
+        "wedding venue",
+        "banquet hall",
+        "event venue",
+        "events venue",
+        "convention center",
+        "convention centre",
+        "conference centre",
+        "community centre",
+        "community center",
+    }
+)
+_PLAY_PARK_CATEGORIES = frozenset({"park", "garden"})
+_PARTY_PLOT_RE = re.compile(
+    r"\b("
+    r"party\s*plots?|"
+    r"party\s*lawns?|"
+    r"banquet(?:\s*halls?)?|"
+    r"wedding\s*(?:halls?|lawns?|venues?|gardens?|palaces?)|"
+    r"marriage\s*(?:halls?|lawns?|gardens?)|"
+    r"convention\s*(?:cent(?:er|re)s?|halls?)|"
+    r"reception\s*halls?|"
+    r"event\s*(?:lawns?|venues?)|"
+    r"celebration\s*lawns?"
+    r")\b",
+    re.IGNORECASE,
+)
+_GAME_OR_CINEMA_RE = re.compile(
+    r"\b("
+    r"bowling|go[\s\-]?kart|karting|box[\s\-]?cricket|cricket|indoor\s*games?|"
+    r"arcade|game\s*zone|gaming|escape\s*(?:room|game)|trampoline|"
+    r"laser\s*tag|paintball|snooker|billiard|pool\s*(?:club|hall)|"
+    r"badminton|table\s*tennis|pickleball|turf|arena|"
+    r"cinema|movie|multiplex|theat(?:re|er)|imax|pvr|inox"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def _is_excluded_play_place(
+    place: dict[str, Any],
+    raw_types: list[str] | None = None,
+    custom_query: str = "",
+) -> bool:
+    """Return True if a venue is an impractical Play & Fun spot (e.g. party plot, banquet hall, plain park)."""
+    name = str(place.get("name") or "")
+    category = str(place.get("category") or "")
+    cat_lower = category.strip().lower()
+    types_set = {str(t).lower() for t in (raw_types or [])}
+
+    if _PARTY_PLOT_RE.search(name) or _PARTY_PLOT_RE.search(category):
+        return True
+    if types_set & _PLAY_EXCLUDED_TYPES_SET:
+        return True
+    if cat_lower in _PLAY_EXCLUDED_CATEGORIES:
+        return True
+
+    if not sanitize_keyword(custom_query):
+        if cat_lower in _PLAY_PARK_CATEGORIES and not _GAME_OR_CINEMA_RE.search(name):
+            return True
+        if "park" in types_set and not (types_set & _PLAY_ALLOWED_GOOGLE_TYPES) and not _GAME_OR_CINEMA_RE.search(name):
+            return True
+
+    return False
+
+
+def filter_places_for_vibe(
+    places: list[dict[str, Any]],
+    vibe_id: str = "",
+    custom_query: str = "",
+) -> list[dict[str, Any]]:
+    """Filter out vibe-inappropriate places such as party plots under Play & Fun."""
+    if vibe_id != "play":
+        return places
+    return [p for p in places if not _is_excluded_play_place(p, custom_query=custom_query)]
 
 
 class TTLCache:
@@ -111,7 +208,7 @@ def _format_short_address(addr: dict[str, Any], fallback: str = "") -> str:
 
 def _extract_category(tags: dict[str, str]) -> str:
     """Return a clean human-readable venue category from OSM tags."""
-    for key in ("amenity", "leisure", "tourism", "shop"):
+    for key in ("amenity", "leisure", "tourism", "shop", "sport"):
         val = tags.get(key)
         if val:
             return val.replace("_", " ").title()
@@ -363,6 +460,8 @@ PRICE_LEVEL_LABELS = {
 def parse_google_places(
     items: list[dict[str, Any]],
     preferences: dict[str, Any] | None = None,
+    vibe_id: str = "",
+    custom_query: str = "",
 ) -> list[dict[str, Any]]:
     """Normalize Google Places API (New) results into venue dictionaries."""
     prefs = preferences or {}
@@ -377,6 +476,15 @@ def parse_google_places(
         lon = loc.get("longitude")
         name = ((item.get("displayName") or {}).get("text") or "").strip()
         if not name or lat is None or lon is None:
+            continue
+
+        raw_types = [str(t).lower() for t in (item.get("types") or []) if t]
+        category = ((item.get("primaryTypeDisplayName") or {}).get("text") or "Place").strip()
+        if vibe_id == "play" and _is_excluded_play_place(
+            {"name": name, "category": category},
+            raw_types=raw_types,
+            custom_query=custom_query,
+        ):
             continue
 
         rating = item.get("rating")
@@ -423,8 +531,6 @@ def parse_google_places(
             bonus += 2.5
         if "live_music" in ambience_prefs and live_music is True:
             bonus += 3.5
-
-        category = ((item.get("primaryTypeDisplayName") or {}).get("text") or "Place").strip()
 
         places.append(
             {
@@ -768,6 +874,45 @@ class OSMClient:
                 headers=headers,
                 json=body,
             )
+            resp.raise_for_status()
+            raw_items = resp.json().get("places") or []
+        elif vibe_id == "play":
+            nearby_body: dict[str, Any] = {
+                "includedTypes": get_google_types(vibe_id),
+                "excludedTypes": list(PLAY_EXCLUDED_GOOGLE_TYPES),
+                "maxResultCount": 20,
+                "locationRestriction": {
+                    "circle": {
+                        "center": {"latitude": lat, "longitude": lon},
+                        "radius": radius,
+                    }
+                },
+            }
+            text_body: dict[str, Any] = {
+                "textQuery": build_google_text_query(vibe_id=vibe_id),
+                "maxResultCount": 20,
+                "locationRestriction": {
+                    "rectangle": _compute_rectangle_bounds(lat, lon, int(radius))
+                },
+            }
+            nearby_res, text_res = await asyncio.gather(
+                client.post(f"{GOOGLE_PLACES_BASE}:searchNearby", headers=headers, json=nearby_body),
+                client.post(f"{GOOGLE_PLACES_BASE}:searchText", headers=headers, json=text_body),
+                return_exceptions=True,
+            )
+            raw_items = []
+            errors: list[Exception] = []
+            for res in (nearby_res, text_res):
+                if isinstance(res, Exception):
+                    errors.append(res)
+                else:
+                    try:
+                        res.raise_for_status()
+                        raw_items.extend(res.json().get("places") or [])
+                    except Exception as exc:
+                        errors.append(exc)
+            if not raw_items and len(errors) == 2:
+                raise errors[0]
         else:
             resp = await client.post(
                 f"{GOOGLE_PLACES_BASE}:searchNearby",
@@ -783,8 +928,15 @@ class OSMClient:
                     },
                 },
             )
-        resp.raise_for_status()
-        parsed = parse_google_places(resp.json().get("places") or [], preferences=prefs)
+            resp.raise_for_status()
+            raw_items = resp.json().get("places") or []
+
+        parsed = parse_google_places(
+            raw_items,
+            preferences=prefs,
+            vibe_id=vibe_id,
+            custom_query=custom_query,
+        )
         max_km = max(3.5, (radius / 1000.0) * 1.45)
         return [p for p in parsed if haversine_km(lat, lon, p["lat"], p["lon"]) <= max_km]
 
@@ -811,7 +963,8 @@ class OSMClient:
         vibe_id: str,
         custom_query: str,
     ) -> list[dict[str, Any]]:
-        terms = get_search_terms(vibe_id, custom_query)[:3]
+        max_terms = 6 if (vibe_id == "play" and not sanitize_keyword(custom_query)) else 3
+        terms = get_search_terms(vibe_id, custom_query)[:max_terms]
         viewbox = _compute_viewbox(lat, lon, radius_m)
 
         async def _nom(term: str) -> list[dict[str, Any]]:
@@ -893,8 +1046,12 @@ class OSMClient:
                     last_error = exc
             else:
                 try:
-                    places = await self._fetch_overpass_fast(
-                        client, lat, lon, radius_m, vibe_id, custom_query
+                    places = filter_places_for_vibe(
+                        await self._fetch_overpass_fast(
+                            client, lat, lon, radius_m, vibe_id, custom_query
+                        ),
+                        vibe_id=vibe_id,
+                        custom_query=custom_query,
                     )
                 except Exception as exc:
                     last_error = exc
@@ -904,7 +1061,11 @@ class OSMClient:
                         poi_places = await self._fetch_nominatim_photon_pois(
                             client, lat, lon, radius_m, vibe_id, custom_query
                         )
-                        places = dedupe_places(places + poi_places)
+                        places = filter_places_for_vibe(
+                            dedupe_places(places + poi_places),
+                            vibe_id=vibe_id,
+                            custom_query=custom_query,
+                        )
                         if places:
                             last_error = None
                     except Exception as exc:
@@ -913,6 +1074,8 @@ class OSMClient:
         finally:
             if should_close:
                 await client.aclose()
+
+        places = filter_places_for_vibe(places, vibe_id=vibe_id, custom_query=custom_query)
 
         if not places and last_error is not None:
             logger.warning("Place search failed (%s): %s", self.active_provider, _format_error(last_error))

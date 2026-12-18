@@ -418,7 +418,57 @@ def create_app(
             scored_places.append({**place, **metrics})
 
         scored_places.sort(key=lambda item: (-item["rank_score"], item["max_km"], item["avg_km"]))
-        center_label = await osm.reverse_geocode(center_lat, center_lon)
+        candidates = scored_places[:25]
+
+        async def _safe_route_matrix():
+            if not hasattr(osm, "fetch_route_matrix"):
+                return None
+            origins = [(p.lat, p.lon) for p in geo_points]
+            destinations = [(center_lat, center_lon)] + [
+                (float(pl["lat"]), float(pl["lon"])) for pl in candidates
+            ]
+            try:
+                return await osm.fetch_route_matrix(origins, destinations)
+            except Exception:
+                return None
+
+        center_label, route_matrix = await asyncio.gather(
+            osm.reverse_geocode(center_lat, center_lon),
+            _safe_route_matrix(),
+        )
+
+        if route_matrix and len(route_matrix) == len(geo_points) and route_matrix[0] and len(route_matrix[0]) == len(candidates) + 1:
+            center_legs = [route_matrix[p_idx][0] for p_idx in range(len(geo_points))]
+            center_metrics = evaluate_location(
+                center_lat,
+                center_lon,
+                center_lat,
+                center_lon,
+                geo_points,
+                mode=payload.fairness_mode,
+                route_legs=center_legs,
+            )
+            for c_idx, item in enumerate(candidates):
+                legs = [route_matrix[p_idx][c_idx + 1] for p_idx in range(len(geo_points))]
+                item.update(
+                    evaluate_location(
+                        item["lat"],
+                        item["lon"],
+                        center_lat,
+                        center_lon,
+                        geo_points,
+                        mode=payload.fairness_mode,
+                        metadata_bonus=item.get("metadata_bonus", 0.0),
+                        route_legs=legs,
+                    )
+                )
+            candidates.sort(key=lambda item: (-item["rank_score"], item["max_km"], item["avg_km"]))
+
+        distance_mode = (
+            "route"
+            if any(p.get("distance_mode") == "route" for p in candidates)
+            else center_metrics.get("distance_mode", "straight")
+        )
 
         result = {
             "center": {
@@ -432,7 +482,8 @@ def create_app(
             "vibe_id": payload.vibe_id,
             "custom_query": payload.custom_query,
             "provider": getattr(osm, "active_provider", "osm"),
-            "places": scored_places[:25],
+            "distance_mode": distance_mode,
+            "places": candidates,
             "warning": warning,
         }
         if payload.room_id:

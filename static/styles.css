@@ -1759,6 +1759,38 @@ input[type="text"]:focus {
   color: var(--text-muted);
 }
 
+.my-distance-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(255, 77, 46, 0.25);
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.my-distance-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.my-distance-left strong {
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.my-distance-eta {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .tags-row {
   display: flex;
   flex-wrap: wrap;
@@ -1796,10 +1828,17 @@ input[type="text"]:focus {
   gap: 5px;
 }
 
+.commute-pill.is-self {
+  background: var(--primary-soft);
+  border: 1px solid rgba(255, 77, 46, 0.28);
+  font-weight: 600;
+}
+
 .commute-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .place-actions {
@@ -2135,7 +2174,7 @@ html[data-theme="dark"] .map-discover-pill {
   top: 16px;
   right: 16px;
   z-index: 445;
-  width: 242px;
+  width: 266px;
   max-width: calc(100% - 32px);
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
@@ -2264,6 +2303,21 @@ html[data-theme="dark"] .map-leaderboard {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.leaderboard-distance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 1px;
+  font-size: 0.69rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.leaderboard-distance strong {
+  color: var(--primary);
+  font-weight: 800;
 }
 
 .leaderboard-count {

@@ -1772,6 +1772,23 @@
     if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
+  function findSelfCommute(place) {
+    const legs = place?.per_person;
+    if (!Array.isArray(legs) || legs.length === 0) return null;
+    if (state.myParticipantId) {
+      const byId = legs.find((pp) => pp.id === state.myParticipantId);
+      if (byId) return byId;
+    }
+    const candidateNames = [state.voterName, getSavedUserName()]
+      .map((n) => String(n || "").trim().toLowerCase())
+      .filter((n) => n && n !== "guest");
+    for (const targetName of candidateNames) {
+      const byName = legs.find((pp) => String(pp.name || "").trim().toLowerCase() === targetName);
+      if (byName) return byName;
+    }
+    return null;
+  }
+
   function renderVoteLeaderboard() {
     if (!el.voteLeaderboard || !el.leaderboardList) return;
     const places = state.discovery?.places || [];
@@ -1787,6 +1804,7 @@
       .map(([placeId, voters]) => {
         const discIdx = places.findIndex((p) => p.id === placeId);
         const placeObj = discIdx >= 0 ? places[discIdx] : null;
+        const myLeg = placeObj ? findSelfCommute(placeObj) : null;
         return {
           id: placeId,
           name:
@@ -1799,6 +1817,7 @@
           hasVoted: voters.includes(state.voterName),
           discIdx: discIdx >= 0 ? discIdx : Number.MAX_SAFE_INTEGER,
           canSelect: Boolean(placeObj),
+          myLeg,
         };
       })
       .sort((a, b) => b.count - a.count || a.discIdx - b.discIdx);
@@ -1817,18 +1836,25 @@
     el.leaderboardList.innerHTML = entries
       .slice(0, 5)
       .map(
-        (item, idx) => `
+        (item, idx) => {
+          const distTitle = item.myLeg ? ` (${item.myLeg.distance_km} km from you, ~${item.myLeg.eta_min} min)` : "";
+          return `
       <li class="leaderboard-row ${idx === 0 ? "is-leader" : ""} ${item.id === state.selectedPlaceId ? "selected" : ""}">
         <button
           type="button"
           class="leaderboard-select-btn"
           data-leaderboard-place="${escapeHtml(item.id)}"
-          title="${escapeHtml(`${item.name}: ${item.voters.join(", ")}`)}"
+          title="${escapeHtml(`${item.name}${distTitle}: ${item.voters.join(", ")}`)}"
         >
           <span class="leaderboard-row-left">
             <span class="leaderboard-rank">${idx + 1}</span>
             <span class="leaderboard-info">
               <span class="leaderboard-name">${escapeHtml(item.name)}</span>
+              ${
+                item.myLeg
+                  ? `<span class="leaderboard-distance"><i class="commute-dot" style="background:${escapeHtml(item.myLeg.color)}"></i><strong>${item.myLeg.distance_km} km</strong> from you · ~${item.myLeg.eta_min}m</span>`
+                  : ""
+              }
               <span class="leaderboard-voters">${escapeHtml(item.voters.join(", "))}</span>
             </span>
           </span>
@@ -1843,7 +1869,8 @@
           ${ICONS.thumb} <span>${item.count}</span>
         </button>
       </li>
-    `
+    `;
+        }
       )
       .join("");
 
@@ -1853,13 +1880,14 @@
   function renderResults() {
     renderVoteLeaderboard();
     if (!state.discovery) return;
-    const { center, places, warning, search_radius_m, provider } = state.discovery;
+    const { center, places, warning, search_radius_m, provider, distance_mode } = state.discovery;
     const providerLabel = provider === "google" ? "Google Places" : "OpenStreetMap";
+    const routeLabel = (distance_mode || center.distance_mode) === "route" ? "Driving routes" : "Straight-line est.";
 
     el.centerSummary.classList.remove("hidden");
     el.centerSummary.innerHTML = `
       <div class="center-summary-head">${ICONS.target}<span>Fair Middle Ground: ${escapeHtml(center.label)}</span></div>
-      <span>Avg trip <strong>${center.avg_km} km</strong> · Farthest <strong>${center.max_km} km</strong> · Radius ${(search_radius_m / 1000).toFixed(1)} km · ${escapeHtml(providerLabel)}</span>
+      <span>Avg trip <strong>${center.avg_km} km</strong> · Farthest <strong>${center.max_km} km</strong> · Radius ${(search_radius_m / 1000).toFixed(1)} km · ${escapeHtml(routeLabel)} · ${escapeHtml(providerLabel)}</span>
     `;
 
     if (warning) {
@@ -1913,6 +1941,7 @@
         const siteUrl = safeUrl(place.website);
         const voters = state.votes[place.id] || [];
         const hasVoted = voters.includes(state.voterName);
+        const myLeg = findSelfCommute(place);
 
         return `
         <article class="place-card ${idx === 0 ? "is-top-pick" : ""} ${isSelected ? "selected" : ""}" data-place-id="${escapeHtml(place.id)}">
@@ -1926,6 +1955,18 @@
             </div>
             <span class="fairness-badge ${badgeClass}">${place.fairness_score}% Fair</span>
           </div>
+
+          ${
+            myLeg
+              ? `<div class="my-distance-callout">
+                  <span class="my-distance-left">
+                    <i class="commute-dot" style="background:${escapeHtml(myLeg.color)}"></i>
+                    <span><strong>${myLeg.distance_km} km</strong> from you</span>
+                  </span>
+                  <span class="my-distance-eta">~${myLeg.eta_min} min${myLeg.distance_source === "route" ? " drive" : ""}</span>
+                </div>`
+              : ""
+          }
 
           <div class="place-metrics">
             <span>Avg: <strong>${place.avg_km} km</strong></span>
@@ -1952,14 +1993,15 @@
 
           <div class="commute-strip">
             ${place.per_person
-              .map(
-                (pp) => `
-              <span class="commute-pill" title="${escapeHtml(pp.name)}: ${pp.distance_km} km (~${pp.eta_min} min)">
+              .map((pp) => {
+                const isMe = myLeg && pp.id === myLeg.id;
+                return `
+              <span class="commute-pill ${isMe ? "is-self" : ""}" title="${escapeHtml(pp.name)}: ${pp.distance_km} km (~${pp.eta_min} min)${pp.distance_source === "route" ? " by road" : " straight-line"}">
                 <i class="commute-dot" style="background:${escapeHtml(pp.color)}"></i>
-                ${escapeHtml(pp.name)} ${pp.distance_km}km (~${pp.eta_min}m)
+                ${escapeHtml(isMe ? `${pp.name} (You)` : pp.name)} <strong>${pp.distance_km} km</strong> (~${pp.eta_min}m)
               </span>
-            `
-              )
+            `;
+              })
               .join("")}
           </div>
 

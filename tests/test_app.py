@@ -146,6 +146,41 @@ class GeoTests(unittest.TestCase):
         self.assertGreaterEqual(metrics["fairness_score"], 70)
         self.assertEqual(len(metrics["per_person"]), 3)
         self.assertAlmostEqual(metrics["center_offset_km"], 0.0, places=2)
+        self.assertEqual(metrics["distance_mode"], "straight")
+
+    def test_evaluate_location_uses_route_legs_and_fallbacks(self) -> None:
+        pts = [
+            GeoPoint(23.020, 72.570, "A", id="a"),
+            GeoPoint(23.030, 72.580, "B", id="b"),
+        ]
+        routed = evaluate_location(
+            23.025,
+            72.575,
+            23.025,
+            72.575,
+            pts,
+            route_legs=[(4.2, 11.4), (6.8, 17.6)],
+        )
+        self.assertEqual(routed["distance_mode"], "route")
+        self.assertEqual(routed["avg_km"], 5.5)
+        self.assertEqual(routed["max_km"], 6.8)
+        self.assertEqual(routed["spread_km"], 2.6)
+        self.assertEqual(routed["per_person"][0]["distance_km"], 4.2)
+        self.assertEqual(routed["per_person"][0]["eta_min"], 11)
+        self.assertEqual(routed["per_person"][0]["distance_source"], "route")
+        self.assertEqual(routed["per_person"][1]["eta_min"], 18)
+
+        partial = evaluate_location(
+            23.025,
+            72.575,
+            23.025,
+            72.575,
+            pts,
+            route_legs=[(4.2, 11.4), (None, None)],
+        )
+        self.assertEqual(partial["distance_mode"], "straight")
+        self.assertEqual(partial["per_person"][0]["distance_source"], "route")
+        self.assertEqual(partial["per_person"][1]["distance_source"], "straight")
 
 
 class VibeAndOsmTests(unittest.TestCase):
@@ -534,6 +569,48 @@ class VibeAndOsmTests(unittest.TestCase):
         self.assertIn("go karting", captured_text[0]["textQuery"])
         self.assertIn("box cricket", captured_text[0]["textQuery"])
 
+    def test_osm_client_fetch_route_matrix(self) -> None:
+        seen_urls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_urls.append(str(request.url))
+            return httpx.Response(
+                200,
+                json={
+                    "code": "Ok",
+                    "distances": [[2450.0, 5100.0], [3200.0, None]],
+                    "durations": [[420.0, 780.0], [540.0, None]],
+                },
+            )
+
+        async def run() -> list[list[tuple[float | None, float | None]]] | None:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http_client:
+                client = OSMClient(http_client=http_client, google_api_key="")
+                return await client.fetch_route_matrix(
+                    origins=[(23.02, 72.57), (23.03, 72.58)],
+                    destinations=[(23.025, 72.575), (23.035, 72.585)],
+                )
+
+        matrix = asyncio.run(run())
+        assert matrix is not None
+        self.assertIn("router.project-osrm.org/table/v1/driving/72.57000,23.02000;72.58000,23.03000", seen_urls[0])
+        self.assertAlmostEqual(matrix[0][0][0], 2.45, places=2)
+        self.assertAlmostEqual(matrix[0][0][1], 7.0, places=2)
+        self.assertEqual(matrix[1][1], (None, None))
+
+        def failing_handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(503)
+
+        async def run_fail() -> list[list[tuple[float | None, float | None]]] | None:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(failing_handler)) as http_client:
+                client = OSMClient(http_client=http_client, google_api_key="")
+                return await client.fetch_route_matrix(
+                    origins=[(23.02, 72.57)],
+                    destinations=[(23.025, 72.575)],
+                )
+
+        self.assertIsNone(asyncio.run(run_fail()))
+
 
 class RoomStoreAndApiTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -919,6 +996,44 @@ class RoomStoreAndApiTests(unittest.TestCase):
         self.assertEqual(removed, 1)
         self.assertIsNone(self.store.get_room(r_old["id"]))
         self.assertIsNotNone(self.store.get_room(r_new["id"]))
+
+    def test_discover_uses_route_matrix_for_distances_and_ranking(self) -> None:
+        class RoutedFakeOSMClient(FakeOSMClient):
+            async def fetch_route_matrix(
+                self,
+                origins: list[tuple[float, float]],
+                destinations: list[tuple[float, float]],
+            ) -> list[list[tuple[float | None, float | None]]] | None:
+                # destinations[0] = center, [1] = Third Wave Roasters (huge asymmetric detour), [2] = Cubbon Park Gazebo (direct)
+                return [
+                    [(3.2, 9.0), (25.0, 55.0), (3.1, 8.0)],
+                    [(3.4, 10.0), (4.0, 12.0), (3.3, 9.0)],
+                ]
+
+        app = create_app(osm_client=RoutedFakeOSMClient(), store=self.store, support_url="")
+        client = TestClient(app)
+        resp = client.post(
+            "/api/discover",
+            json={
+                "participants": [
+                    {"name": "A", "lat": 12.98, "lon": 77.64},
+                    {"name": "B", "lat": 12.93, "lon": 77.56},
+                ],
+                "vibe_id": "talk",
+                "fairness_mode": "balanced",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["distance_mode"], "route")
+        self.assertEqual(body["center"]["distance_mode"], "route")
+        self.assertEqual(body["center"]["avg_km"], 3.3)
+        # Spot with direct road route (avg 3.2 km, spread 0.2 km) outranks spot with 9.5 km detour
+        self.assertEqual(body["places"][0]["name"], "Cubbon Park Gazebo")
+        self.assertEqual(body["places"][0]["distance_mode"], "route")
+        self.assertEqual(body["places"][0]["per_person"][0]["distance_km"], 3.1)
+        self.assertEqual(body["places"][0]["per_person"][0]["eta_min"], 8)
+        self.assertEqual(body["places"][0]["per_person"][0]["distance_source"], "route")
 
 
 if __name__ == "__main__":

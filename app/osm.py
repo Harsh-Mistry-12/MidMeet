@@ -27,6 +27,7 @@ from app.vibes import (
 NOMINATIM_BASE = "https://nominatim.openstreetmap.org"
 PHOTON_BASE = "https://photon.komoot.io/api/"
 OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter"
+OSRM_TABLE_BASE = "https://router.project-osrm.org/table/v1/driving"
 GOOGLE_PLACES_BASE = "https://places.googleapis.com/v1/places"
 USER_AGENT = "LetsMeetSomewhere/1.0 (community-meetup-planner)"
 
@@ -1086,3 +1087,66 @@ class OSMClient:
                 self._cache.set(f"pname:{p['id']}", str(p["name"])[:120])
         self._cache.set(cache_key, places)
         return places
+
+    async def fetch_route_matrix(
+        self,
+        origins: list[tuple[float, float]],
+        destinations: list[tuple[float, float]],
+    ) -> list[list[tuple[float | None, float | None]]] | None:
+        """Fetch driving distance (km) and duration (min) matrix via OSRM Table API."""
+        if not origins or not destinations:
+            return None
+
+        orig_key = ";".join(f"{lat:.4f},{lon:.4f}" for lat, lon in origins)
+        dest_key = ";".join(f"{lat:.4f},{lon:.4f}" for lat, lon in destinations)
+        cache_key = f"route_matrix:{orig_key}->{dest_key}"
+        cached = self._cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        all_coords = list(origins) + list(destinations)
+        coord_str = ";".join(f"{lon:.5f},{lat:.5f}" for lat, lon in all_coords)
+        sources_param = ";".join(str(i) for i in range(len(origins)))
+        dest_param = ";".join(str(len(origins) + j) for j in range(len(destinations)))
+
+        client, should_close = self._client(timeout_s=5.0)
+        try:
+            resp = await client.get(
+                f"{OSRM_TABLE_BASE}/{coord_str}",
+                params={
+                    "sources": sources_param,
+                    "destinations": dest_param,
+                    "annotations": "distance,duration",
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if data.get("code") != "Ok":
+                return None
+
+            raw_distances = data.get("distances") or []
+            raw_durations = data.get("durations") or []
+            if len(raw_distances) != len(origins):
+                return None
+
+            matrix: list[list[tuple[float | None, float | None]]] = []
+            for i in range(len(origins)):
+                d_row = raw_distances[i] if i < len(raw_distances) else []
+                t_row = raw_durations[i] if i < len(raw_durations) else []
+                row: list[tuple[float | None, float | None]] = []
+                for j in range(len(destinations)):
+                    dist_m = d_row[j] if j < len(d_row) else None
+                    dur_s = t_row[j] if j < len(t_row) else None
+                    dist_km = (float(dist_m) / 1000.0) if isinstance(dist_m, (int, float)) else None
+                    dur_min = (float(dur_s) / 60.0) if isinstance(dur_s, (int, float)) else None
+                    row.append((dist_km, dur_min))
+                matrix.append(row)
+
+            self._cache.set(cache_key, matrix)
+            return matrix
+        except Exception as exc:
+            logger.debug("OSRM route matrix unavailable: %s", _format_error(exc))
+            return None
+        finally:
+            if should_close:
+                await client.aclose()

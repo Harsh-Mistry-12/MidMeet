@@ -233,12 +233,26 @@ def evaluate_location(
     participants: list[GeoPoint],
     mode: str = "balanced",
     metadata_bonus: float = 0.0,
+    route_legs: list[tuple[float | None, float | None]] | None = None,
 ) -> dict:
-    """Evaluate per-person distances and an overall 0-100 fairness score."""
+    """Evaluate per-person distances (route-based when available) and a 0-100 fairness score."""
     per_person = []
     distances: list[float] = []
+    routed_count = 0
     for idx, p in enumerate(participants):
-        d_km = haversine_km(p.lat, p.lon, target_lat, target_lon)
+        leg = route_legs[idx] if route_legs and idx < len(route_legs) else None
+        leg_dist = leg[0] if leg else None
+        leg_dur = leg[1] if leg else None
+        if leg_dist is not None and leg_dist >= 0:
+            d_km = float(leg_dist)
+            eta_min = max(1, round(float(leg_dur))) if leg_dur is not None and leg_dur > 0 else estimate_eta_minutes(d_km)
+            dist_source = "route"
+            routed_count += 1
+        else:
+            d_km = haversine_km(p.lat, p.lon, target_lat, target_lon)
+            eta_min = estimate_eta_minutes(d_km)
+            dist_source = "straight"
+
         distances.append(d_km)
         per_person.append(
             {
@@ -246,7 +260,8 @@ def evaluate_location(
                 "name": p.name or f"Person {idx + 1}",
                 "color": p.color,
                 "distance_km": round(d_km, 2),
-                "eta_min": estimate_eta_minutes(d_km),
+                "eta_min": eta_min,
+                "distance_source": dist_source,
             }
         )
 
@@ -288,5 +303,6 @@ def evaluate_location(
         "total_km": round(total_km, 2),
         "spread_km": round(spread_km, 2),
         "center_offset_km": round(center_offset_km, 2),
+        "distance_mode": "route" if routed_count == len(participants) and routed_count > 0 else "straight",
         "per_person": per_person,
     }

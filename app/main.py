@@ -1,4 +1,4 @@
-"""FastAPI application for MidMeet — Let's Meet Somewhere. Developed by Harsh Mistry."""
+"""FastAPI application for MidMeet — Let's Meet Somewhere."""
 
 from __future__ import annotations
 
@@ -221,7 +221,7 @@ def create_app(
 
     application = FastAPI(
         title="MidMeet — Let's Meet Somewhere",
-        description="Find a fair middle-ground meeting spot for groups. Developed by Harsh Mistry (https://mistry-harsh.vercel.app/).",
+        description="Find a fair middle-ground meeting spot for groups.",
         version="1.0.0",
         contact={"name": "Harsh Mistry", "url": "https://mistry-harsh.vercel.app/"},
         docs_url="/docs" if expose_docs else None,
